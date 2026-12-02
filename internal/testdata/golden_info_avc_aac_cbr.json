@@ -1,0 +1,127 @@
+{
+  "transport": {
+    "packetSize": 188,
+    "packets": 1008,
+    "transportStreamId": 1,
+    "durationMs": 2992.96,
+    "bitrate": 500000,
+    "nullPercent": 35.417
+  },
+  "programs": [
+    {
+      "program": 1,
+      "pmtPid": 4096,
+      "pmtVersion": 0,
+      "pcrPid": 256,
+      "service": {
+        "serviceType": 1,
+        "serviceTypeName": "digital television",
+        "provider": "FFmpeg",
+        "name": "Service01"
+      },
+      "pcr": {
+        "count": 103,
+        "intervalMs": {
+          "min": 9.024,
+          "avg": 29.343,
+          "max": 36.096
+        }
+      },
+      "streams": [
+        {
+          "pid": 256,
+          "streamType": 27,
+          "streamTypeName": "H.264/AVC video",
+          "kind": "video",
+          "codec": "avc",
+          "video": {
+            "width": 176,
+            "height": 144,
+            "profile": "High",
+            "level": "1.1",
+            "chromaFormat": "4:2:0",
+            "bitDepth": 8,
+            "frameRate": "25",
+            "scan": "progressive",
+            "sampleAspectRatio": "1:1",
+            "displayAspectRatio": "11:9",
+            "pictures": 75,
+            "accessPoints": {
+              "closed-gop": 3
+            },
+            "gopMs": {
+              "min": 1000,
+              "avg": 1000,
+              "max": 1000
+            },
+            "randomAccessIndicators": 3
+          },
+          "packets": 439,
+          "bitrate": 220101,
+          "pes": 75,
+          "firstPts": 133200,
+          "lastPts": 399600,
+          "durationMs": 2960,
+          "dtsMinusPcrMs": {
+            "min": 633.776,
+            "avg": 691.065,
+            "max": 699.952
+          }
+        },
+        {
+          "pid": 257,
+          "streamType": 15,
+          "streamTypeName": "AAC audio (ADTS)",
+          "kind": "audio",
+          "codec": "aac",
+          "audio": {
+            "sampleRate": 48000,
+            "channels": 1,
+            "channelLayout": "mono",
+            "profile": "AAC LC",
+            "frames": 142,
+            "framesPerPes": 16,
+            "frameMs": 21.333
+          },
+          "packets": 143,
+          "bitrate": 67839,
+          "pes": 9,
+          "firstPts": 131280,
+          "lastPts": 375120,
+          "durationMs": 2709.333,
+          "dtsMinusPcrMs": {
+            "min": 327.92,
+            "avg": 368.911,
+            "max": 492.912
+          }
+        }
+      ]
+    }
+  ],
+  "otherPids": [
+    {
+      "pid": 0,
+      "use": "PAT",
+      "packets": 31,
+      "bitrate": 15075
+    },
+    {
+      "pid": 17,
+      "use": "SDT/BAT",
+      "packets": 7,
+      "bitrate": 2513
+    },
+    {
+      "pid": 4096,
+      "use": "PMT of program 1",
+      "packets": 31,
+      "bitrate": 15075
+    },
+    {
+      "pid": 8191,
+      "use": "null packets",
+      "packets": 357,
+      "bitrate": 179397
+    }
+  ]
+}

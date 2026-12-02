@@ -1,0 +1,137 @@
+{
+  "transport": {
+    "packetSize": 188,
+    "packets": 595,
+    "transportStreamId": 1,
+    "durationMs": 1966.667,
+    "bitrate": 448906,
+    "nullPercent": 0
+  },
+  "programs": [
+    {
+      "program": 1,
+      "pmtPid": 4096,
+      "pmtVersion": 0,
+      "pcrPid": 256,
+      "service": {
+        "serviceType": 1,
+        "serviceTypeName": "digital television",
+        "provider": "FFmpeg",
+        "name": "Service01"
+      },
+      "pcr": {
+        "count": 60,
+        "intervalMs": {
+          "min": 33.333,
+          "avg": 33.333,
+          "max": 33.333
+        }
+      },
+      "streams": [
+        {
+          "pid": 256,
+          "streamType": 36,
+          "streamTypeName": "H.265/HEVC video",
+          "kind": "video",
+          "codec": "hevc",
+          "descriptors": [
+            {
+              "tag": 5,
+              "name": "registration",
+              "data": {
+                "formatIdentifier": "HEVC"
+              }
+            }
+          ],
+          "video": {
+            "width": 640,
+            "height": 360,
+            "profile": "Main",
+            "tier": "Main",
+            "level": "4.0",
+            "chromaFormat": "4:2:0",
+            "bitDepth": 8,
+            "frameRate": "30",
+            "scan": "progressive",
+            "colour": {
+              "primaries": 1,
+              "transfer": 1,
+              "matrix": 1,
+              "name": "BT.709"
+            },
+            "pictures": 60,
+            "accessPoints": {
+              "closed-gop": 2
+            },
+            "gopMs": {
+              "min": 1000,
+              "avg": 1000,
+              "max": 1000
+            },
+            "randomAccessIndicators": 2
+          },
+          "packets": 495,
+          "bitrate": 376255,
+          "pes": 60,
+          "firstPts": 1920,
+          "lastPts": 178920,
+          "durationMs": 1966.667,
+          "dtsMinusPcrMs": {
+            "min": 0,
+            "avg": 0,
+            "max": 0
+          }
+        },
+        {
+          "pid": 257,
+          "streamType": 15,
+          "streamTypeName": "AAC audio (ADTS)",
+          "kind": "audio",
+          "codec": "aac",
+          "audio": {
+            "sampleRate": 48000,
+            "channels": 2,
+            "channelLayout": "stereo",
+            "profile": "AAC LC",
+            "frames": 95,
+            "framesPerPes": 1,
+            "frameMs": 21.333
+          },
+          "packets": 95,
+          "bitrate": 71121,
+          "pes": 95,
+          "firstPts": 0,
+          "lastPts": 180480,
+          "durationMs": 2005.333,
+          "dtsMinusPcrMs": {
+            "min": -53.753,
+            "avg": -30.317,
+            "max": -14.333
+          }
+        }
+      ]
+    }
+  ],
+  "otherPids": [
+    {
+      "pid": 0,
+      "use": "PAT",
+      "packets": 2,
+      "bitrate": 765
+    },
+    {
+      "pid": 17,
+      "use": "SDT/BAT",
+      "packets": 1
+    },
+    {
+      "pid": 4096,
+      "use": "PMT of program 1",
+      "packets": 2,
+      "bitrate": 765
+    }
+  ],
+  "warnings": [
+    "PID 257: PES start to arrive up to 54 ms after their decoding time by the PCR"
+  ]
+}

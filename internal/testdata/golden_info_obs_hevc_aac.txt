@@ -1,0 +1,13 @@
+stdin: 595 packets of 188 bytes, 1.967 s, 449 kbit/s, 0.0% null packets
+
+program 1 "Service01" (FFmpeg): PMT PID 4096, PCR PID 256, PCR every 33.3 ms (at most 33.3)
+  PID 256  video  hevc  376 kbit/s  640x360 Main@4.0 4:2:0 8 bit, 30 fps progressive, BT.709, GOP 1000 ms, 2 closed-gop
+  PID 257  audio  aac   71 kbit/s   48 kHz stereo, AAC LC, 1 frame/PES
+
+other PIDs
+  PID 0     PAT               1 kbit/s  2 packets
+  PID 17    SDT/BAT                     1 packet
+  PID 4096  PMT of program 1  1 kbit/s  2 packets
+
+warnings
+  PID 257: PES start to arrive up to 54 ms after their decoding time by the PCR

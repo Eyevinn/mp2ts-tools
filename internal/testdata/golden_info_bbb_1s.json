@@ -1,0 +1,133 @@
+{
+  "transport": {
+    "packetSize": 188,
+    "packets": 659,
+    "transportStreamId": 1,
+    "durationMs": 1000,
+    "bitrate": 657248,
+    "nullPercent": 0
+  },
+  "programs": [
+    {
+      "program": 1,
+      "pmtPid": 4096,
+      "pmtVersion": 0,
+      "pcrPid": 256,
+      "service": {
+        "serviceType": 1,
+        "serviceTypeName": "digital television",
+        "provider": "Eyevinn Technology",
+        "name": "ts-info"
+      },
+      "pcr": {
+        "count": 13,
+        "intervalMs": {
+          "min": 83.333,
+          "avg": 83.333,
+          "max": 83.333
+        }
+      },
+      "streams": [
+        {
+          "pid": 256,
+          "streamType": 27,
+          "streamTypeName": "H.264/AVC video",
+          "kind": "video",
+          "codec": "avc",
+          "video": {
+            "width": 1280,
+            "height": 720,
+            "profile": "High",
+            "level": "3.1",
+            "chromaFormat": "4:2:0",
+            "bitDepth": 8,
+            "frameRate": "24",
+            "scan": "progressive",
+            "sampleAspectRatio": "1:1",
+            "displayAspectRatio": "16:9",
+            "pictures": 26,
+            "accessPoints": {
+              "closed-gop": 2
+            },
+            "gopMs": {
+              "min": 1000,
+              "avg": 1000,
+              "max": 1000
+            },
+            "randomAccessIndicators": 2
+          },
+          "packets": 561,
+          "bitrate": 536928,
+          "pes": 26,
+          "firstPts": 133500,
+          "lastPts": 234750,
+          "durationMs": 1125,
+          "dtsMinusPcrMs": {
+            "min": 669.828,
+            "avg": 698.653,
+            "max": 737.281
+          }
+        },
+        {
+          "pid": 257,
+          "streamType": 15,
+          "streamTypeName": "AAC audio (ADTS)",
+          "kind": "audio",
+          "codec": "aac",
+          "language": "und",
+          "descriptors": [
+            {
+              "tag": 10,
+              "name": "ISO_639_language",
+              "data": [
+                {
+                  "language": "und"
+                }
+              ]
+            }
+          ],
+          "audio": {
+            "sampleRate": 44100,
+            "channels": 2,
+            "channelLayout": "stereo",
+            "profile": "AAC LC",
+            "frames": 46,
+            "framesPerPes": 8,
+            "frameMs": 23.22
+          },
+          "packets": 77,
+          "bitrate": 93248,
+          "pes": 5,
+          "firstPts": 129320,
+          "lastPts": 204553,
+          "durationMs": 835.922,
+          "dtsMinusPcrMs": {
+            "min": 431.261,
+            "avg": 515.349,
+            "max": 566.595
+          }
+        }
+      ]
+    }
+  ],
+  "otherPids": [
+    {
+      "pid": 0,
+      "use": "PAT",
+      "packets": 9,
+      "bitrate": 12032
+    },
+    {
+      "pid": 17,
+      "use": "SDT/BAT",
+      "packets": 3,
+      "bitrate": 3008
+    },
+    {
+      "pid": 4096,
+      "use": "PMT of program 1",
+      "packets": 9,
+      "bitrate": 12032
+    }
+  ]
+}

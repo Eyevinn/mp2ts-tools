@@ -1,0 +1,19 @@
+stdin: 3 packets of 188 bytes, 0.0% null packets
+
+program 1 "SVT1" (TRİ): PMT PID 4096, PCR PID 256
+  PID 256  video     avc                        captions CC3 eng
+  PID 257  audio     aac                        eng visual impaired commentary
+  PID 258  audio     ac-3
+  PID 259  subtitle  teletext                   page 888 swe subtitles, page 199 swe subtitles for hearing impaired
+  PID 260  subtitle  dvb-subtitles              nor hard of hearing
+  PID 261  data      smpte-2038
+  PID 262  data      private PES data (0x06)
+  PID 263  other     user private (0xa0)
+
+other PIDs
+  PID 0     PAT                 1 packet
+  PID 17    SDT/BAT             1 packet
+  PID 4096  PMT of program 1    1 packet
+
+warnings
+  program 1 has no PCR on PID 256

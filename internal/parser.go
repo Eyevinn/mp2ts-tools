@@ -5,12 +5,11 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"slices"
 
 	"github.com/Comcast/gots/v2/packet"
 	"github.com/Comcast/gots/v2/psi"
-	"github.com/Comcast/gots/v2/scte35"
 	"github.com/asticode/go-astits"
-	slices "golang.org/x/exp/slices"
 )
 
 func ParseAll(ctx context.Context, w io.Writer, f io.Reader, o Options) error {
@@ -113,124 +112,6 @@ dataLoop:
 
 	for _, s := range statistics {
 		jp.PrintStatistics(*s, o.ShowStatistics)
-	}
-
-	return jp.Error()
-}
-
-func ParseInfo(ctx context.Context, w io.Writer, f io.Reader, o Options) error {
-	rd := bufio.NewReaderSize(f, 1000*PacketSize)
-	dmx := astits.NewDemuxer(ctx, rd)
-	pmtPID := -1
-	jp := &JsonPrinter{W: w, Indent: o.Indent}
-dataLoop:
-	for {
-		// Check if context was cancelled
-		select {
-		case <-ctx.Done():
-			break dataLoop
-		default:
-		}
-
-		d, err := dmx.NextData()
-		if err != nil {
-			if err.Error() == "astits: no more packets" {
-				break dataLoop
-			}
-			return fmt.Errorf("reading next data %w", err)
-		}
-
-		// Print PID information
-		if pmtPID < 0 && d.PMT != nil {
-			// Loop through elementary streams
-			for _, es := range d.PMT.ElementaryStreams {
-				streamInfo := ParseAstitsElementaryStreamInfo(es)
-				if streamInfo != nil {
-					jp.Print(streamInfo, o.ShowStreamInfo)
-				}
-			}
-			pmtPID = int(d.PID)
-		}
-		if pmtPID == -1 {
-			continue
-		}
-
-		// Exit imediately if we don't want service information
-		if !o.ShowService {
-			break dataLoop
-		}
-
-		// Print service information
-		if d.SDT != nil {
-			jp.PrintSdtInfo(d.SDT, o.ShowService)
-			break dataLoop
-		}
-
-		// Loop until we have printed service information
-	}
-
-	return jp.Error()
-}
-
-func ParseSCTE35(ctx context.Context, w io.Writer, f io.Reader, o Options) error {
-	reader := bufio.NewReader(f)
-	_, err := packet.Sync(reader)
-	if err != nil {
-		return fmt.Errorf("syncing with reader %w", err)
-	}
-	pat, err := psi.ReadPAT(reader)
-	if err != nil {
-		return fmt.Errorf("reading PAT %w", err)
-	}
-
-	var pmts []psi.PMT
-	pm := pat.ProgramMap()
-	for _, pid := range pm {
-		pmt, err := psi.ReadPMT(reader, pid)
-		if err != nil {
-			return fmt.Errorf("reading PMT %w", err)
-		}
-		pmts = append(pmts, pmt)
-	}
-
-	jp := &JsonPrinter{W: w, Indent: o.Indent}
-	scte35PIDs := make(map[int]bool)
-	for _, pmt := range pmts {
-		for _, es := range pmt.ElementaryStreams() {
-			streamInfo := ParseElementaryStreamInfo(es)
-			if streamInfo != nil {
-				if streamInfo.Codec == "SCTE35" {
-					scte35PIDs[es.ElementaryPid()] = true
-				}
-
-				jp.Print(streamInfo, o.ShowStreamInfo)
-			}
-		}
-	}
-
-	// Print SCTE35
-	for {
-		var pkt packet.Packet
-		if _, err := io.ReadFull(reader, pkt[:]); err != nil {
-			if err == io.EOF || err == io.ErrUnexpectedEOF {
-				break
-			}
-			return fmt.Errorf("reading Packet %w", err)
-		}
-
-		currPID := packet.Pid(&pkt)
-		if scte35PIDs[currPID] {
-			pay, err := packet.Payload(&pkt)
-			if err != nil {
-				return fmt.Errorf("cannot get payload for packet on PID %d Error=%s", currPID, err)
-			}
-			msg, err := scte35.NewSCTE35(pay)
-			if err != nil {
-				return fmt.Errorf("cannot parse SCTE35 Error=%v", err)
-			}
-			scte35 := toSCTE35(uint16(currPID), msg)
-			jp.Print(scte35, o.ShowSCTE35)
-		}
 	}
 
 	return jp.Error()

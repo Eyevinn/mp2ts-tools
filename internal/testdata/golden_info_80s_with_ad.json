@@ -1,0 +1,158 @@
+{
+  "transport": {
+    "packetSize": 188,
+    "packets": 12929,
+    "transportStreamId": 1,
+    "durationMs": 79000,
+    "bitrate": 242506,
+    "nullPercent": 0,
+    "continuityErrors": 166
+  },
+  "programs": [
+    {
+      "program": 1,
+      "pmtPid": 4096,
+      "pmtVersion": 1,
+      "pcrPid": 256,
+      "service": {
+        "serviceType": 1,
+        "serviceTypeName": "digital television",
+        "provider": "FFmpeg",
+        "name": "Service01"
+      },
+      "pcr": {
+        "count": 80,
+        "intervalMs": {
+          "min": 1000,
+          "avg": 1000,
+          "max": 1000
+        }
+      },
+      "streams": [
+        {
+          "pid": 256,
+          "streamType": 27,
+          "streamTypeName": "H.264/AVC video",
+          "kind": "video",
+          "codec": "avc",
+          "video": {
+            "width": 640,
+            "height": 360,
+            "profile": "High",
+            "level": "3.0",
+            "chromaFormat": "4:2:0",
+            "bitDepth": 8,
+            "frameRate": "30",
+            "scan": "progressive",
+            "pictures": 2400,
+            "accessPoints": {
+              "closed-gop": 80
+            },
+            "gopMs": {
+              "min": 1000,
+              "avg": 1000,
+              "max": 1000
+            },
+            "randomAccessIndicators": 43
+          },
+          "packets": 9367,
+          "bitrate": 176177,
+          "pes": 2400,
+          "firstPts": 132000,
+          "lastPts": 7329000,
+          "durationMs": 79966.667,
+          "dtsMinusPcrMs": {
+            "min": 384.906,
+            "avg": 598.298,
+            "max": 877.193
+          }
+        },
+        {
+          "pid": 257,
+          "streamType": 15,
+          "streamTypeName": "AAC audio (ADTS)",
+          "kind": "audio",
+          "codec": "aac",
+          "language": "und",
+          "descriptors": [
+            {
+              "tag": 10,
+              "name": "ISO_639_language",
+              "data": [
+                {
+                  "language": "und"
+                }
+              ]
+            }
+          ],
+          "audio": {
+            "sampleRate": 48000,
+            "channels": 2,
+            "channelLayout": "stereo",
+            "profile": "AAC LC",
+            "frames": 3750,
+            "framesPerPes": 21,
+            "frameMs": 21.333
+          },
+          "packets": 2831,
+          "bitrate": 52735,
+          "pes": 177,
+          "firstPts": 126000,
+          "lastPts": 7291440,
+          "durationMs": 79616,
+          "dtsMinusPcrMs": {
+            "min": -474.317,
+            "avg": -267.311,
+            "max": 100
+          }
+        },
+        {
+          "pid": 1001,
+          "streamType": 134,
+          "streamTypeName": "SCTE 35 splice information",
+          "kind": "cue",
+          "codec": "scte-35",
+          "packets": 1,
+          "sections": 1
+        }
+      ]
+    }
+  ],
+  "otherPids": [
+    {
+      "pid": 0,
+      "use": "PAT",
+      "packets": 334,
+      "bitrate": 6225
+    },
+    {
+      "pid": 17,
+      "use": "SDT/BAT",
+      "packets": 62,
+      "bitrate": 1142
+    },
+    {
+      "pid": 4096,
+      "use": "PMT of program 1",
+      "packets": 334,
+      "bitrate": 6225,
+      "continuityErrors": 166
+    }
+  ],
+  "scte35": [
+    {
+      "pid": 1001,
+      "packet": 3,
+      "command": "splice_insert",
+      "eventId": 255,
+      "outOfNetwork": true,
+      "pts": 1032000,
+      "duration": 1800000,
+      "autoReturn": true
+    }
+  ],
+  "warnings": [
+    "PID 257: PES start to arrive up to 474 ms after their decoding time by the PCR",
+    "166 continuity errors"
+  ]
+}

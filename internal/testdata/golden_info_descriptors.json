@@ -1,0 +1,204 @@
+{
+  "transport": {
+    "packetSize": 188,
+    "packets": 3,
+    "transportStreamId": 1,
+    "nullPercent": 0
+  },
+  "programs": [
+    {
+      "program": 1,
+      "pmtPid": 4096,
+      "pmtVersion": 0,
+      "pcrPid": 256,
+      "service": {
+        "serviceType": 25,
+        "serviceTypeName": "H.264/AVC HD digital television",
+        "provider": "TRİ",
+        "name": "SVT1"
+      },
+      "descriptors": [
+        {
+          "tag": 5,
+          "name": "registration",
+          "data": {
+            "formatIdentifier": "CUEI"
+          }
+        }
+      ],
+      "streams": [
+        {
+          "pid": 256,
+          "streamType": 27,
+          "streamTypeName": "H.264/AVC video",
+          "kind": "video",
+          "codec": "avc",
+          "language": "eng",
+          "descriptors": [
+            {
+              "tag": 134,
+              "name": "caption_service",
+              "data": [
+                {
+                  "language": "eng",
+                  "service": "CC3"
+                }
+              ]
+            },
+            {
+              "tag": 240,
+              "data": "dead"
+            }
+          ],
+          "packets": 0
+        },
+        {
+          "pid": 257,
+          "streamType": 15,
+          "streamTypeName": "AAC audio (ADTS)",
+          "kind": "audio",
+          "codec": "aac",
+          "language": "eng",
+          "descriptors": [
+            {
+              "tag": 10,
+              "name": "ISO_639_language",
+              "data": [
+                {
+                  "language": "eng",
+                  "audioType": "visual impaired commentary"
+                }
+              ]
+            }
+          ],
+          "packets": 0
+        },
+        {
+          "pid": 258,
+          "streamType": 129,
+          "streamTypeName": "AC-3 audio (ATSC)",
+          "kind": "audio",
+          "codec": "ac-3",
+          "descriptors": [
+            {
+              "tag": 129,
+              "name": "AC-3_audio_stream",
+              "data": {
+                "sampleRateCode": 0,
+                "bsid": 8,
+                "bitrate": 384000,
+                "surroundMode": 0,
+                "bsmod": 0,
+                "numChannels": 2,
+                "fullService": true
+              }
+            }
+          ],
+          "packets": 0
+        },
+        {
+          "pid": 259,
+          "streamType": 6,
+          "streamTypeName": "private PES data",
+          "kind": "subtitle",
+          "codec": "teletext",
+          "language": "swe",
+          "descriptors": [
+            {
+              "tag": 86,
+              "name": "teletext",
+              "data": [
+                {
+                  "language": "swe",
+                  "type": "subtitles",
+                  "page": "888"
+                },
+                {
+                  "language": "swe",
+                  "type": "subtitles for hearing impaired",
+                  "page": "199"
+                }
+              ]
+            }
+          ],
+          "packets": 0
+        },
+        {
+          "pid": 260,
+          "streamType": 6,
+          "streamTypeName": "private PES data",
+          "kind": "subtitle",
+          "codec": "dvb-subtitles",
+          "language": "nor",
+          "descriptors": [
+            {
+              "tag": 89,
+              "name": "subtitling",
+              "data": [
+                {
+                  "language": "nor",
+                  "subtitlingType": 32,
+                  "hardOfHearing": true,
+                  "compositionPage": 1,
+                  "ancillaryPage": 1
+                }
+              ]
+            }
+          ],
+          "packets": 0
+        },
+        {
+          "pid": 261,
+          "streamType": 6,
+          "streamTypeName": "private PES data",
+          "kind": "data",
+          "codec": "smpte-2038",
+          "descriptors": [
+            {
+              "tag": 5,
+              "name": "registration",
+              "data": {
+                "formatIdentifier": "VANC"
+              }
+            }
+          ],
+          "packets": 0
+        },
+        {
+          "pid": 262,
+          "streamType": 6,
+          "streamTypeName": "private PES data",
+          "kind": "data",
+          "packets": 0
+        },
+        {
+          "pid": 263,
+          "streamType": 160,
+          "streamTypeName": "user private",
+          "kind": "other",
+          "packets": 0
+        }
+      ]
+    }
+  ],
+  "otherPids": [
+    {
+      "pid": 0,
+      "use": "PAT",
+      "packets": 1
+    },
+    {
+      "pid": 17,
+      "use": "SDT/BAT",
+      "packets": 1
+    },
+    {
+      "pid": 4096,
+      "use": "PMT of program 1",
+      "packets": 1
+    }
+  ],
+  "warnings": [
+    "program 1 has no PCR on PID 256"
+  ]
+}

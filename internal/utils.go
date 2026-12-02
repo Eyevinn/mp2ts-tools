@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -19,7 +20,6 @@ import (
 	"github.com/Comcast/gots/v2/packet"
 	"github.com/Comcast/gots/v2/psi"
 	"github.com/asticode/go-astits"
-	slices "golang.org/x/exp/slices"
 )
 
 type Options struct {
@@ -33,7 +33,6 @@ type Options struct {
 	ShowNALU       bool
 	ShowSEIDetails bool
 	ShowSMPTE2038  bool
-	ShowSCTE35     bool
 	ShowStatistics bool
 	FilterPids     bool
 	PidsToDrop     string

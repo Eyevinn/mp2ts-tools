@@ -1,0 +1,10 @@
+stdin: 659 packets of 188 bytes, 1.000 s, 657 kbit/s, 0.0% null packets
+
+program 1 "ts-info" (Eyevinn Technology): PMT PID 4096, PCR PID 256, PCR every 83.3 ms (at most 83.3)
+  PID 256  video  avc  537 kbit/s  1280x720 High@3.1 4:2:0 8 bit, 24 fps progressive, DAR 16:9, GOP 1000 ms, 2 closed-gop
+  PID 257  audio  aac  93 kbit/s   44.1 kHz stereo, AAC LC, 8 frames/PES, und
+
+other PIDs
+  PID 0     PAT               12 kbit/s  9 packets
+  PID 17    SDT/BAT           3 kbit/s   3 packets
+  PID 4096  PMT of program 1  12 kbit/s  9 packets
