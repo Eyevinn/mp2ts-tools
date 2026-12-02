@@ -10,7 +10,8 @@ import (
 // by two spaces. Map members are written in the order of their names, so that
 // the same value always gives the same text.
 func WriteJSON(w io.Writer, v any, indent bool) error {
-	opts := []json.Options{json.Deterministic(true)}
+	// Text from a stream may not be valid UTF-8: what is not is replaced.
+	opts := []json.Options{json.Deterministic(true), jsontext.AllowInvalidUTF8(true)}
 	if indent {
 		opts = append(opts, jsontext.WithIndent("  "))
 	}

@@ -1,0 +1,3 @@
+512 stream video avc
+512 pts=5508000 type=I rai poc=0 qp=26 size=2186 nalus=AUD_9,SPS_7,PPS_8,SEI_6[BufferingPeriod,PicTiming],IDR_5
+512 summary: 10 pictures, 1280x720 High@3.2 4:2:0 8 bit, 50 fps progressive, DAR 16:9, 1 closed-gop

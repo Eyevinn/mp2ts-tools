@@ -1,21 +1,16 @@
 package internal
 
 import (
-	"bytes"
-	"fmt"
-	"io"
-	"log"
-
-	"github.com/Eyevinn/mp4ff/bits"
-	"github.com/asticode/go-astits"
+	"github.com/Eyevinn/mp2ts-tools/internal/ts"
 )
 
-// didMap maps SMPTE-20348 [did] values registered by SMPTE
-// [dids]: https://smpte-ra.org/smpte-ancillary-data-smpte-st-291
+// SMPTE291Identifier is the DID and SDID of an ancillary data packet.
 type SMPTE291Identifier struct {
 	did, sdid byte
 }
 
+// SMPTE291Map names the DID and SDID values that SMPTE registers for SMPTE ST
+// 291 ancillary data: https://smpte-ra.org/smpte-ancillary-data-smpte-st-291
 var SMPTE291Map = map[SMPTE291Identifier]string{
 	{0x41, 0x05}: "AFD and Bar Data",
 	{0x41, 0x06}: "Pan and Scan Information",
@@ -44,81 +39,68 @@ var SMPTE291Map = map[SMPTE291Identifier]string{
 	{0x62, 0x03}: "VBI Data",
 }
 
-type smpte2038Data struct {
-	PID     uint16 `json:"pid"`
-	PTS     int64  `json:"pts"`
-	Entries []smpte2038Entry
-}
+// The bits of an ancillary data packet of SMPTE ST 2038 before its user data
+// words: six zero bits, c_not_y_channel_flag, line_number, horizontal_offset,
+// DID, SDID and data_count. The last three and each user data word are 10-bit
+// words, of which the low 8 bits are the value.
+const (
+	ancHeaderBits = 6 + 1 + 11 + 12 + 3*ancWordBits
+	ancWordBits   = 10
+)
 
-type smpte2038Entry struct {
-	LineNr    byte   `json:"lineNr"`
-	HorOffset byte   `json:"horOffset"`
-	DID       byte   `json:"did"`
-	SDID      byte   `json:"sdid"`
-	DataCount byte   `json:"dataCount"`
-	Type      string `json:"type"`
-}
-
-func ParseSMPTE2038(jp *JsonPrinter, d *astits.DemuxerData, o Options) {
-	pl := d.PES.Data
-	pdtDtsIndicator := d.PES.Header.OptionalHeader.PTSDTSIndicator
-	if pdtDtsIndicator != 2 {
-		fmt.Printf("SMPTE-2038: invalid PDT_DTS_Indicator=%d\n", pdtDtsIndicator)
+// parseANC reads the ancillary data packets of a SMPTE ST 2038 PES payload.
+// Stuffing bytes follow the last packet. It returns the packets before one
+// that cannot be read, and why it cannot.
+func parseANC(d []byte) ([]ANCEntry, string) {
+	entries := []ANCEntry{}
+	bits := func(at, n int) int {
+		v, _ := readBits(d, at, n)
+		return int(v)
 	}
-	pts := d.PES.Header.OptionalHeader.PTS
-	rd := bytes.NewBuffer(pl)
-	r := bits.NewReader(rd)
-	smpteData := smpte2038Data{PID: d.PID, PTS: pts.Base}
-	for {
-		z := r.Read(6)
-		if r.AccError() == io.EOF {
+	for at := 0; at < len(d)*8; {
+		if d[at/8] == 0xff {
 			break
 		}
-		if z == 0xffffffffffff {
-			z2 := r.Read(2)
-			if z2 != 0x3 {
-				log.Printf("SMPTE-2038: invalid stuffing\n")
-				return
-			}
-			_ = r.ReadRemainingBytes()
+		if at+ancHeaderBits > len(d)*8 {
+			return entries, "an ancillary data packet is cut short"
 		}
-		if z != 0 {
-			log.Printf("SMPTE-2038: reserved bits not zero %x\n", z)
-			return
+		if bits(at, 6) != 0 {
+			return entries, "the six bits before an ancillary data packet are not zero"
 		}
-		_ = r.Read(1) // cNotYChFlag
-		lineNr := r.Read(11)
-		horOffset := r.Read(12)
-		did := r.Read(10)
-		did = did & 0xff // 8 bits
-		sdid := r.Read(10)
-		sdid = sdid & 0xff // 8 bits
-		didStr := SMPTE291Map[SMPTE291Identifier{byte(did), byte(sdid)}]
-		if didStr == "" {
-			didStr = "unknown SID/DID"
+		e := ANCEntry{
+			CNotY:     bits(at+6, 1) == 1,
+			LineNr:    bits(at+7, 11),
+			HorOffset: bits(at+18, 12),
+			DID:       bits(at+30, ancWordBits) & 0xff,
+			SDID:      bits(at+40, ancWordBits) & 0xff,
+			DataCount: bits(at+50, ancWordBits) & 0xff,
 		}
-		dataCount := int(r.Read(10)) & 0xff // 8 bits
-		for j := 0; j < dataCount; j++ {
-			_ = r.Read(10)
+		e.Type = SMPTE291Map[SMPTE291Identifier{byte(e.DID), byte(e.SDID)}]
+		// The user data words and the checksum word, then to the next byte.
+		at += ancHeaderBits + (e.DataCount+1)*ancWordBits
+		if at > len(d)*8 {
+			return entries, "an ancillary data packet is cut short"
 		}
-		_ = r.Read(10) // checkSumWord
-		if r.NrBitsReadInCurrentByte() != 8 {
-			_ = r.Read(8 - r.NrBitsReadInCurrentByte())
-		}
-		if r.AccError() != nil {
-			fmt.Printf("SMPTE-2038: read error\n")
-			return
-		}
-		smpteData.Entries = append(smpteData.Entries, smpte2038Entry{
-			LineNr:    byte(lineNr),
-			HorOffset: byte(horOffset),
-			DID:       byte(did),
-			SDID:      byte(sdid),
-			DataCount: byte(dataCount),
-			Type:      didStr,
-		})
+		at = (at + 7) &^ 7
+		entries = append(entries, e)
 	}
-	if jp != nil {
-		jp.Print(smpteData, true)
+	return entries, ""
+}
+
+// ancLister writes a record for each PES packet of the SMPTE ST 2038 streams.
+type ancLister struct {
+	out *RecordWriter
+}
+
+func (l *ancLister) HandlePES(pes *ts.PES) {
+	if pes.Stream == nil || pes.Stream.Class().Codec != ts.CodecSMPTE2038 {
+		return
 	}
+	rec := ANCRecord{PID: pes.PID}
+	if pes.HasPTS {
+		pts := pes.PTS
+		rec.PTS = &pts
+	}
+	rec.Entries, rec.Error = parseANC(pes.Data)
+	l.out.Write(rec)
 }

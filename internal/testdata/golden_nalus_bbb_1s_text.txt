@@ -1,0 +1,31 @@
+256 stream video avc
+257 stream audio aac und
+256 SPS 0 length=26 6764001facd9405005bb011000000300100000030300f1831960
+256 PPS 0 length=5 68ebecb22c
+256 pts=133500 dts=126000 type=I rai poc=0 qp=20 size=962 nalus=AUD_9,SEI_6[UserDataUnregistered],SPS_7,PPS_8,IDR_5
+256 pts=144750 dts=129750 type=P poc=6 qp=23 size=44 nalus=AUD_9,NonIDR_1
+256 pts=137250 dts=133500 type=B poc=2 qp=22 size=42 nalus=AUD_9,NonIDR_1
+256 pts=141000 dts=137250 type=B poc=4 qp=23 size=42 nalus=AUD_9,NonIDR_1
+256 pts=148500 dts=141000 type=P poc=8 qp=22 size=58 nalus=AUD_9,NonIDR_1
+256 pts=152250 dts=144750 type=P poc=10 qp=21 size=155 nalus=AUD_9,NonIDR_1
+256 pts=156000 dts=148500 type=P poc=12 qp=22 size=214 nalus=AUD_9,NonIDR_1
+256 pts=163500 dts=152250 type=P poc=16 qp=22 size=153 nalus=AUD_9,NonIDR_1
+256 pts=159750 dts=156000 type=B poc=14 qp=22 size=160 nalus=AUD_9,NonIDR_1
+256 pts=167250 dts=159750 type=P poc=18 qp=21 size=325 nalus=AUD_9,NonIDR_1
+256 pts=171000 dts=163500 type=P poc=20 qp=22 size=689 nalus=AUD_9,NonIDR_1
+256 pts=174750 dts=167250 type=I poc=22 qp=19 size=1728 nalus=AUD_9,NonIDR_1
+256 pts=182250 dts=171000 type=P poc=26 qp=21 size=928 nalus=AUD_9,NonIDR_1
+256 pts=178500 dts=174750 type=B poc=24 qp=21 size=516 nalus=AUD_9,NonIDR_1
+256 pts=189750 dts=178500 type=P poc=30 qp=21 size=1352 nalus=AUD_9,NonIDR_1
+256 pts=186000 dts=182250 type=B poc=28 qp=21 size=714 nalus=AUD_9,NonIDR_1
+256 pts=201000 dts=186000 type=P poc=36 qp=13 size=6526 nalus=AUD_9,NonIDR_1
+256 pts=193500 dts=189750 type=B poc=32 qp=18 size=1083 nalus=AUD_9,NonIDR_1
+256 pts=197250 dts=193500 type=B poc=34 qp=16 size=1749 nalus=AUD_9,NonIDR_1
+256 pts=204750 dts=197250 type=P poc=38 qp=4 size=12206 nalus=AUD_9,NonIDR_1
+256 pts=219750 dts=201000 type=P poc=46 qp=11 size=18667 nalus=AUD_9,NonIDR_1
+256 pts=212250 dts=204750 type=B poc=42 qp=6 size=7381 nalus=AUD_9,NonIDR_1
+256 pts=208500 type=B poc=40 qp=6 size=3445 nalus=AUD_9,NonIDR_1
+256 pts=216000 dts=212250 type=B poc=44 qp=11 size=4071 nalus=AUD_9,NonIDR_1
+256 pts=223500 dts=216000 type=I rai poc=0 qp=13 size=13023 nalus=AUD_9,SPS_7,PPS_8,IDR_5
+256 pts=234750 dts=219750 type=P poc=6 qp=4 size=24342 nalus=AUD_9,NonIDR_1
+256 summary: 26 pictures, 1280x720 High@3.1 4:2:0 8 bit, 24 fps progressive, DAR 16:9, GOP 1000 ms, 2 closed-gop

@@ -476,7 +476,7 @@ func TestDemuxer(t *testing.T) {
 
 	var ps [][]byte
 	add := func(packets [][]byte) { ps = append(ps, packets...) }
-	add(pesPackets(videoPID, &videoCC, pesBytes(0xe0, 1000, 900, false, []byte{1}))) // before the PMT: not known
+	add(pesPackets(videoPID, &videoCC, pesBytes(0xe0, 1000, 900, false, []byte{1}))) // before the PMT
 	add(sectionPackets(PIDPAT, &patCC, pat))
 	add(sectionPackets(pmtPID, &pmtCC, pmt))
 	add(pesPackets(videoPID, &videoCC, pesBytes(0xe0, 4600, 1000, false, video1)))
@@ -505,9 +505,13 @@ func TestDemuxer(t *testing.T) {
 	require.Len(t, rec.duplicates, 1)
 
 	// A PES is handed on when it ends: the audio with its last byte, the
-	// video when the next one starts.
-	require.Len(t, rec.pes, 4)
-	a1, a2, v1, v2 := rec.pes[0], rec.pes[1], rec.pes[2], rec.pes[3]
+	// video when the next one starts. The video PES before the tables is
+	// handled as the others, as the tables are read ahead.
+	require.Len(t, rec.pes, 5)
+	v0, a1, a2, v1, v2 := rec.pes[0], rec.pes[1], rec.pes[2], rec.pes[3], rec.pes[4]
+	require.Equal(t, []byte{1}, v0.Data)
+	require.Equal(t, int64(0), v0.FirstPacket)
+	require.Equal(t, uint8(StreamTypeAVC), v0.Stream.StreamType)
 	require.Equal(t, video1, v1.Data)
 	require.Equal(t, videoPID, v1.PID)
 	require.Equal(t, int64(4600), v1.PTS)
@@ -557,11 +561,64 @@ func TestDemuxerStop(t *testing.T) {
 	stop := &stopper{d: d}
 	d.Handle(stop)
 	require.NoError(t, d.Run(context.Background(), &sliceSource{packets: ps}))
-	require.Equal(t, 1, stop.packets)
+	// The PAT is found reading ahead, before a packet is handled.
+	require.Zero(t, stop.packets)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	require.ErrorIs(t, NewDemuxer().Run(ctx, &sliceSource{packets: ps}), context.Canceled)
+}
+
+// order records the order of what a Demuxer hands on.
+type order struct{ events []string }
+
+func (o *order) HandlePacket(p *Packet) {
+	if p.Index == 0 {
+		o.events = append(o.events, "first packet")
+	}
+}
+func (o *order) HandlePAT(*PAT)   { o.events = append(o.events, "PAT") }
+func (o *order) HandlePMT(*PMT)   { o.events = append(o.events, "PMT") }
+func (o *order) HandlePES(p *PES) { o.events = append(o.events, "PES") }
+
+// TestDemuxerReadAhead checks that the tables are told before the packets
+// that come before them, and that waiting for a PMT that never comes ends.
+func TestDemuxerReadAhead(t *testing.T) {
+	const pmtPID, videoPID = 4096, 256
+	var patCC, pmtCC, videoCC byte
+	video := func(n int) [][]byte {
+		var ps [][]byte
+		for i := range n {
+			ps = append(ps, pesPackets(videoPID, &videoCC, pesBytes(0xe0, int64(i)*3600, -1, false, []byte{byte(i)}))...)
+		}
+		return ps
+	}
+	pmt := pmtSection(1, 0, videoPID, nil, ElementaryStream{PID: videoPID, StreamType: StreamTypeAVC})
+
+	ps := video(3)
+	ps = append(ps, sectionPackets(PIDPAT, &patCC, patSection(1, PATProgram{1, pmtPID}))...)
+	ps = append(ps, sectionPackets(pmtPID, &pmtCC, pmt)...)
+	ps = append(ps, video(2)...)
+	o := &order{}
+	d := NewDemuxer()
+	d.Handle(o)
+	require.NoError(t, d.Run(context.Background(), &sliceSource{packets: ps}))
+	require.Equal(t, []string{"PAT", "PMT", "first packet", "PES", "PES", "PES", "PES", "PES"}, o.events)
+
+	// The PAT lists a second program that has no PMT: after maxReadAhead
+	// packets the packets are handled, and what comes later as it comes.
+	defer func(n int) { maxReadAhead = n }(maxReadAhead)
+	maxReadAhead = 4
+	patCC, pmtCC, videoCC = 0, 0, 0
+	ps = sectionPackets(PIDPAT, &patCC, patSection(1, PATProgram{1, pmtPID}, PATProgram{2, pmtPID + 1}))
+	ps = append(ps, video(5)...)
+	ps = append(ps, sectionPackets(pmtPID, &pmtCC, pmt)...)
+	ps = append(ps, video(3)...)
+	o = &order{}
+	d = NewDemuxer()
+	d.Handle(o)
+	require.NoError(t, d.Run(context.Background(), &sliceSource{packets: ps}))
+	require.Equal(t, []string{"PAT", "first packet", "PMT", "PES", "PES", "PES"}, o.events)
 }
 
 type stopper struct {

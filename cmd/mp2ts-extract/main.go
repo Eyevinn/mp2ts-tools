@@ -1,76 +1,73 @@
 package main
 
 import (
-	"context"
-	"flag"
+	"bufio"
 	"fmt"
 	"io"
-	"log"
 	"os"
-	"strings"
 
 	"github.com/Eyevinn/mp2ts-tools/internal"
+	"github.com/Eyevinn/mp2ts-tools/internal/ts"
 )
 
-var usg = `Usage of %s:
+const description = `extracts an elementary stream from an MPEG-2 transport stream: the payloads
+of the PES packets of one PID, which for H.264 and H.265 is the Annex B byte
+stream.
 
-%s extracts elementary video streams (PES payloads) from MPEG-2 Transport Stream files.
-By default, it waits for parameter sets (VPS/SPS/PPS) before starting extraction.
-`
+Without -pid it takes the first video stream. By default it starts at the
+first access unit with parameter sets (SPS and PPS, or an MPEG-2 sequence
+header), so that the output can be decoded from its start. A record for each
+stream of the input is written as JSON to stdout, or to stderr when the
+elementary stream goes to stdout.`
 
-func parseOptions() internal.Options {
-	opts := internal.Options{ShowStreamInfo: true, Indent: false, WaitForPS: true}
-	flag.IntVar(&opts.ExtractPID, "pid", 0, "PID to extract (if 0, extract first video PID found)")
-	flag.StringVar(&opts.OutPutTo, "output", "", "output file path (- for stdout, required)")
-	flag.BoolVar(&opts.WaitForPS, "waitps", true, "wait for parameter sets (VPS/SPS/PPS) before extraction")
-	flag.BoolVar(&opts.Version, "version", false, "print version")
-
-	flag.Usage = func() {
-		parts := strings.Split(os.Args[0], "/")
-		name := parts[len(parts)-1]
-		fmt.Fprintf(os.Stderr, usg, name, name)
-		fmt.Fprintf(os.Stderr, "\nRun as: %s [options] file.ts (- for stdin) with options:\n\n", name)
-		flag.PrintDefaults()
+func run(args []string, stdout, stderr io.Writer) (err error) {
+	cmd := internal.NewCommand(args, stdout, stderr, description,
+		"-output video.264 input.ts            # the first video stream",
+		"-pid 257 -output audio.aac input.ts   # another stream",
+		"-output - input.ts | ffplay -         # to stdout")
+	opts := internal.ExtractOptions{}
+	var output string
+	cmd.IntVar(&opts.PID, "pid", 0, "PID to extract (if 0, extract first video PID found)")
+	cmd.StringVar(&output, "output", "", "output file path (- for stdout, required)")
+	cmd.BoolVar(&opts.WaitForPS, "waitps", true, "wait for parameter sets (VPS/SPS/PPS) before extraction")
+	input, ok, err := cmd.ParseInput(args)
+	if !ok {
+		return err
 	}
-
-	flag.Parse()
-	return opts
-}
-
-func extract(ctx context.Context, w io.Writer, f io.Reader, o internal.Options) error {
-	if o.OutPutTo == "" {
+	if output == "" {
 		return fmt.Errorf("output file path is required (use -output)")
 	}
-
-	outPutToFile := o.OutPutTo != "-"
-	var textOutput io.Writer
-	var esOutput io.Writer
-
-	// If we output to file, print info to stdout
-	if outPutToFile {
-		// Remove existing output file
-		if err := internal.RemoveFileIfExists(o.OutPutTo); err != nil {
-			return err
-		}
-		file, err := internal.OpenFileAndAppend(o.OutPutTo)
-		if err != nil {
-			return err
-		}
-		esOutput = file
-		textOutput = w
-		defer func() { _ = file.Close() }()
-	} else { // If we output to stdout, print info to stderr
-		esOutput = w
-		textOutput = os.Stderr
+	in, err := internal.OpenInput(input)
+	if err != nil {
+		return err
 	}
+	defer func() { _ = in.Close() }()
 
-	return internal.ExtractES(ctx, textOutput, esOutput, f, o)
+	es, info := stdout, stderr
+	if output != "-" {
+		f, err := os.Create(output)
+		if err != nil {
+			return fmt.Errorf("creating output file: %w", err)
+		}
+		defer func() {
+			if cerr := f.Close(); err == nil {
+				err = cerr
+			}
+		}()
+		es, info = f, stdout
+	}
+	buffered := bufio.NewWriter(es)
+	ctx, stop := internal.InterruptContext()
+	defer stop()
+	if err := internal.ExtractES(ctx, ts.NewReader(in), buffered, internal.NewRecordWriter(info, false, false), opts); err != nil {
+		return err
+	}
+	return buffered.Flush()
 }
 
 func main() {
-	o, inFile := internal.ParseParams(parseOptions)
-	err := internal.Execute(os.Stdout, o, inFile, extract)
-	if err != nil {
-		log.Fatal(err)
+	if err := run(os.Args, os.Stdout, os.Stderr); err != nil {
+		fmt.Fprintf(os.Stderr, "error: %v\n", err)
+		os.Exit(1)
 	}
 }

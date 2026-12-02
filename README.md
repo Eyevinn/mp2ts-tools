@@ -58,27 +58,57 @@ program 1 "Service01" (FFmpeg): PMT PID 4096, PCR PID 256, PCR every 76.8 ms (at
 
 ### mp2ts-nallister
 
-`mp2ts-nallister` shows detailed information about NAL units including:
-- PTS/DTS timestamps
-- Picture types (I, P, B frames) for both AVC and HEVC
-- PicTiming SEI messages with detailed clock timestamp fields
-- RAI (Random Access Indicator) markers
-- SMPTE-2038 ancillary data
+`mp2ts-nallister` lists the pictures of the video streams, one record for each video PES packet:
+
+- PTS, DTS when there is one, and the random access indicator (RAI)
+- the picture type (I, P or B) from all the slices of the picture; a PES with two pictures, as
+  the fields of a frame, has a letter for each, as `IP`
+- the picture order count and QP of the first slice, and the size
+- for H.264 and H.265 the NAL units, where NAL units of one type in a row, as the slices of a
+  picture, are one entry with a count
+- the names of the SEI messages, and what they say with `-sei` (PicTiming with clock timestamps)
+
+MPEG-2 video pictures are listed with their type and temporal reference. A record for each stream
+comes first, and a summary of each video stream last, with the frame rate, access points and GOP
+duration as `mp2ts-info` gives them. Records are JSON, one a line, or text with `-text`. A value
+that is not set is left out: `rai` when false, `dts` when the PES has none.
 
 **Options:**
-- `-waitps` - Wait for parameter sets (SPS/PPS) before printing NAL units
-- `-sei` - Print detailed SEI message information
-- `-smpte2038` - Print SMPTE-2038 ancillary data details
+- `-text` - Write a line of text for each record instead of JSON
 - `-max N` - Limit output to N pictures
+- `-pid 256,512` - Only these video PIDs
+- `-sei` - Print detailed SEI message information
+- `-ps` - Print the parameter sets when they are new or change
+- `-waitps` - Wait for parameter sets (SPS/PPS) before printing NAL units
+- `-smpte2038` - Print SMPTE-2038 ancillary data details
+- `-summary=false` - Leave out the summary
 
 **Example:**
 ```sh
-mp2ts-nallister -waitps -max 10 video.ts
+mp2ts-nallister -text -max 3 video.ts
+```
+
+```
+256 stream video avc
+257 stream audio aac und
+256 pts=133500 dts=126000 type=I rai poc=0 qp=20 size=962 nalus=AUD_9,SEI_6[UserDataUnregistered],SPS_7,PPS_8,IDR_5
+256 pts=144750 dts=129750 type=P poc=6 qp=23 size=44 nalus=AUD_9,NonIDR_1
+256 pts=137250 dts=133500 type=B poc=2 qp=22 size=42 nalus=AUD_9,NonIDR_1
+256 summary: 3 pictures, 1280x720 High@3.1 4:2:0 8 bit, 24 fps progressive, DAR 16:9, 1 closed-gop
 ```
 
 ### mp2ts-pslister
 
-`mp2ts-pslister` shows verbose information about parameter sets (SPS, PPS, and VPS for HEVC) in a TS file. Only prints parameter sets when they change, avoiding duplicate output for unchanged sets. Useful for debugging video codec configurations.
+`mp2ts-pslister` lists the parameter sets (SPS, PPS, and VPS for HEVC) of the H.264 and H.265
+streams, with their bytes as hex and their fields. A parameter set is printed when it is first seen
+and again when it changes, so unchanged sets give no duplicate output. Useful for debugging video
+codec configurations.
+
+**Options:**
+- `-details=false` - Only the bytes, not the fields
+- `-text` - Write a line of text for each record instead of indented JSON
+- `-max N` - Read only N pictures
+- `-pid 256,512` - Only these video PIDs
 
 **Example:**
 ```sh
@@ -87,13 +117,16 @@ mp2ts-pslister video.ts
 
 ### mp2ts-extract
 
-`mp2ts-extract` extracts elementary video streams (PES payloads) from TS files to raw Annex B byte stream format. By default, it waits for parameter sets (VPS/SPS/PPS) before starting extraction to ensure a clean, decodable stream.
+`mp2ts-extract` extracts an elementary stream from a TS file: the payloads of the PES packets of
+one PID. For H.264 and H.265 that is the Annex B byte stream. By default it waits for parameter
+sets before starting extraction to ensure a clean, decodable stream.
 
 **Features:**
-- Supports both AVC (H.264) and HEVC (H.265) streams
+- Any stream that is carried in PES: video, audio (as ADTS or AC-3 frames) and data
 - Auto-selects first video PID or extract specific PID
-- Outputs Annex B byte stream format
-- Waits for parameter sets by default
+- Waits for parameter sets by default: SPS and PPS for H.264 and H.265, a sequence header for
+  MPEG-2 video
+- Reports the PES packets and bytes extracted, and how many PES were damaged by lost packets
 
 **Options:**
 - `-output <file>` - Output file path (required, use `-` for stdout)

@@ -1,72 +1,72 @@
 package main
 
 import (
-	"context"
-	"flag"
+	"bufio"
 	"fmt"
 	"io"
-	"log"
 	"os"
-	"strings"
 
 	"github.com/Eyevinn/mp2ts-tools/internal"
 )
 
-var usg = `Usage of %s:
-
-%s filters out some chosen pids from the ts packet.
+const description = `filters out some chosen pids from the ts packet.
 Drop nothing and list all PIDs if empty pids list is specified (by default).
 However, PAT(0) and PMT must not be dropped.
-`
 
-func parseOptions() internal.Options {
-	opts := internal.Options{ShowStreamInfo: true, Indent: true, FilterPids: true}
-	flag.StringVar(&opts.PidsToDrop, "drop", "", "pids to drop in the PMT (split by space), e.g. \"256 257\"")
-	flag.StringVar(&opts.OutPutTo, "output", "", "save the TS packets into the given file (filepath) or stdout (-)")
-	flag.BoolVar(&opts.Indent, "indent", true, "indent JSON output")
-	flag.BoolVar(&opts.Version, "version", false, "print version")
+The streams and the number of packets are written as JSON to stdout, or to
+stderr when the transport stream goes to stdout.`
 
-	flag.Usage = func() {
-		parts := strings.Split(os.Args[0], "/")
-		name := parts[len(parts)-1]
-		fmt.Fprintf(os.Stderr, usg, name, name)
-		fmt.Fprintf(os.Stderr, "\nRun as: %s [options] file.ts (- for stdin) with options:\n\n", name)
-		flag.PrintDefaults()
+func run(args []string, stdout, stderr io.Writer) (err error) {
+	cmd := internal.NewCommand(args, stdout, stderr, description,
+		`-drop "256 257" -output out.ts input.ts`,
+		`-drop 300 -output - input.ts > out.ts`)
+	var drop, output string
+	var indent bool
+	cmd.StringVar(&drop, "drop", "", "pids to drop in the PMT (split by space or comma), e.g. \"256 257\"")
+	cmd.StringVar(&output, "output", "", "save the TS packets into the given file (filepath) or stdout (-)")
+	cmd.BoolVar(&indent, "indent", true, "indent JSON output")
+	input, ok, err := cmd.ParseInput(args)
+	if !ok {
+		return err
 	}
+	if output == "" {
+		return fmt.Errorf("output file path is required (use -output)")
+	}
+	pids, err := internal.ParsePIDs(drop)
+	if err != nil {
+		return err
+	}
+	in, err := internal.OpenInput(input)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = in.Close() }()
 
-	flag.Parse()
-	return opts
-}
-
-func filter(ctx context.Context, w io.Writer, f io.Reader, o internal.Options) error {
-	outPutToFile := o.OutPutTo != "-"
-	var textOutput io.Writer
-	var tsOutput io.Writer
-	// If we output to ts files, print analysis to stdout
-	if outPutToFile {
-		// Remove existing output file
-		if err := internal.RemoveFileIfExists(o.OutPutTo); err != nil {
-			return err
-		}
-		file, err := internal.OpenFileAndAppend(o.OutPutTo)
+	tsOut, text := stdout, stderr
+	if output != "-" {
+		f, err := os.Create(output)
 		if err != nil {
-			return err
+			return fmt.Errorf("creating output file: %w", err)
 		}
-		tsOutput = file
-		textOutput = w
-		defer func() { _ = file.Close() }()
-	} else { // If we output to stdout, print analysis to stderr
-		tsOutput = w
-		textOutput = os.Stderr
+		defer func() {
+			if cerr := f.Close(); err == nil {
+				err = cerr
+			}
+		}()
+		tsOut, text = f, stdout
 	}
-
-	return internal.FilterPids(ctx, textOutput, tsOutput, f, o)
+	buffered := bufio.NewWriter(tsOut)
+	ctx, stop := internal.InterruptContext()
+	defer stop()
+	if err := internal.FilterPids(ctx, text, buffered, in, pids, indent); err != nil {
+		return err
+	}
+	return buffered.Flush()
 }
 
 func main() {
-	o, inFile := internal.ParseParams(parseOptions)
-	err := internal.Execute(os.Stdout, o, inFile, filter)
-	if err != nil {
-		log.Fatal(err)
+	if err := run(os.Args, os.Stdout, os.Stderr); err != nil {
+		fmt.Fprintf(os.Stderr, "error: %v\n", err)
+		os.Exit(1)
 	}
 }
