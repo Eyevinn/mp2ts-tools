@@ -153,6 +153,18 @@ func loopAudioCodec(codec string) audioCodec {
 	return audioUnknown
 }
 
+// newVideoStats returns the statistics of a video stream of the codec, one of
+// the codec names of package ts. The pictures of a codec that is not read are
+// only counted.
+func newVideoStats(codec string) *videoStats {
+	v := &videoStats{dts: ts.Unwrapper{Wrap: ts.PTSWrap}}
+	v.info.AccessPoints = make(map[string]int64)
+	if c, ok := loopVideoCodec(codec); ok {
+		v.codec, v.inspector = c, newPictureInspector(c)
+	}
+	return v
+}
+
 func (s *esStats) HandlePES(pes *ts.PES) {
 	st := s.streams[pes.PID]
 	if st == nil {
@@ -162,11 +174,7 @@ func (s *esStats) HandlePES(pes *ts.PES) {
 		}
 		switch st.class.Kind {
 		case ts.KindVideo:
-			st.video = &videoStats{dts: ts.Unwrapper{Wrap: ts.PTSWrap}}
-			st.video.info.AccessPoints = make(map[string]int64)
-			if codec, ok := loopVideoCodec(st.class.Codec); ok {
-				st.video.codec, st.video.inspector = codec, newPictureInspector(codec)
-			}
+			st.video = newVideoStats(st.class.Codec)
 		case ts.KindAudio:
 			st.audio = &audioStats{codec: loopAudioCodec(st.class.Codec), perPES: make(map[int]int64)}
 		}

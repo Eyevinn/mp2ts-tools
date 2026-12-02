@@ -1,0 +1,111 @@
+{
+  "pid": 256,
+  "kind": "video",
+  "codec": "avc",
+  "streamType": 27
+}
+{
+  "pid": 257,
+  "kind": "audio",
+  "codec": "aac",
+  "streamType": 15,
+  "language": "und"
+}
+{
+  "pid": 256,
+  "pts": 133500,
+  "dts": 126000,
+  "rai": true,
+  "type": "I",
+  "poc": 0,
+  "qp": 20,
+  "size": 962,
+  "nalus": [
+    {
+      "type": "AUD_9",
+      "len": 2
+    },
+    {
+      "type": "SEI_6",
+      "len": 701,
+      "sei": [
+        {
+          "msg": "SEIUserDataUnregisteredType (5)",
+          "payload": {
+            "UUID": "3EXpvebZSLeWLNgg2SPu7w=="
+          }
+        }
+      ]
+    },
+    {
+      "type": "SPS_7",
+      "len": 26
+    },
+    {
+      "type": "PPS_8",
+      "len": 5
+    },
+    {
+      "type": "IDR_5",
+      "len": 209
+    }
+  ]
+}
+{
+  "pid": 256,
+  "pts": 144750,
+  "dts": 129750,
+  "type": "P",
+  "poc": 6,
+  "qp": 23,
+  "size": 44,
+  "nalus": [
+    {
+      "type": "AUD_9",
+      "len": 2
+    },
+    {
+      "type": "NonIDR_1",
+      "len": 34
+    }
+  ]
+}
+{
+  "pid": 256,
+  "pts": 137250,
+  "dts": 133500,
+  "type": "B",
+  "poc": 2,
+  "qp": 22,
+  "size": 42,
+  "nalus": [
+    {
+      "type": "AUD_9",
+      "len": 2
+    },
+    {
+      "type": "NonIDR_1",
+      "len": 32
+    }
+  ]
+}
+{
+  "pid": 256,
+  "summary": {
+    "width": 1280,
+    "height": 720,
+    "profile": "High",
+    "level": "3.1",
+    "chromaFormat": "4:2:0",
+    "bitDepth": 8,
+    "frameRate": "24",
+    "scan": "progressive",
+    "sampleAspectRatio": "1:1",
+    "displayAspectRatio": "16:9",
+    "pictures": 3,
+    "accessPoints": {
+      "closed-gop": 1
+    },
+    "randomAccessIndicators": 1
+  }
+}

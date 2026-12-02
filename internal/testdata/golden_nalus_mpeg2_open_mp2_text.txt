@@ -1,0 +1,53 @@
+256 stream video mpeg2video
+257 stream audio mpeg-audio
+256 pts=129600 dts=126000 type=I rai temporalRef=0 size=8693
+256 pts=140400 dts=129600 type=P temporalRef=3 size=5785
+256 pts=133200 type=B temporalRef=1 size=3674
+256 pts=136800 type=B temporalRef=2 size=3530
+256 pts=151200 dts=140400 type=P temporalRef=6 size=6886
+256 pts=144000 type=B temporalRef=4 size=2720
+256 pts=147600 type=B temporalRef=5 size=2096
+256 pts=162000 dts=151200 type=P temporalRef=9 size=2730
+256 pts=154800 type=B temporalRef=7 size=1044
+256 pts=158400 type=B temporalRef=8 size=1108
+256 pts=172800 dts=162000 type=I rai temporalRef=2 size=4629
+256 pts=165600 type=B temporalRef=0 size=442
+256 pts=169200 type=B temporalRef=1 size=828
+256 pts=183600 dts=172800 type=P temporalRef=5 size=863
+256 pts=176400 type=B temporalRef=3 size=281
+256 pts=180000 type=B temporalRef=4 size=416
+256 pts=194400 dts=183600 type=P temporalRef=8 size=1404
+256 pts=187200 type=B temporalRef=6 size=487
+256 pts=190800 type=B temporalRef=7 size=458
+256 pts=205200 dts=194400 type=P temporalRef=11 size=1652
+256 pts=198000 type=B temporalRef=9 size=761
+256 pts=201600 type=B temporalRef=10 size=864
+256 pts=216000 dts=205200 type=I rai temporalRef=2 size=4245
+256 pts=208800 type=B temporalRef=0 size=512
+256 pts=212400 type=B temporalRef=1 size=636
+256 pts=226800 dts=216000 type=P temporalRef=5 size=1316
+256 pts=219600 type=B temporalRef=3 size=502
+256 pts=223200 type=B temporalRef=4 size=394
+256 pts=237600 dts=226800 type=P temporalRef=8 size=1613
+256 pts=230400 type=B temporalRef=6 size=745
+256 pts=234000 type=B temporalRef=7 size=884
+256 pts=248400 dts=237600 type=P temporalRef=11 size=1789
+256 pts=241200 type=B temporalRef=9 size=560
+256 pts=244800 type=B temporalRef=10 size=631
+256 pts=259200 dts=248400 type=I rai temporalRef=2 size=4691
+256 pts=252000 type=B temporalRef=0 size=965
+256 pts=255600 type=B temporalRef=1 size=531
+256 pts=270000 dts=259200 type=P temporalRef=5 size=1299
+256 pts=262800 type=B temporalRef=3 size=815
+256 pts=266400 type=B temporalRef=4 size=835
+256 pts=280800 dts=270000 type=P temporalRef=8 size=1682
+256 pts=273600 type=B temporalRef=6 size=641
+256 pts=277200 type=B temporalRef=7 size=987
+256 pts=291600 dts=280800 type=P temporalRef=11 size=1754
+256 pts=284400 type=B temporalRef=9 size=621
+256 pts=288000 type=B temporalRef=10 size=766
+256 pts=302400 dts=291600 type=I rai temporalRef=2 size=4625
+256 pts=295200 type=B temporalRef=0 size=934
+256 pts=298800 type=B temporalRef=1 size=1095
+256 pts=306000 dts=302400 type=P temporalRef=3 size=1417
+256 summary: 50 pictures, 176x144 Main@Main 4:2:0 8 bit, 25 fps progressive, DAR 11:9, GOP 480 ms, 1 closed-gop + 4 open-gop

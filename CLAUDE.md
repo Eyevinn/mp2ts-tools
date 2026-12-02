@@ -43,34 +43,31 @@ There is no `pkg/` directory. All shared code lives in `internal/`.
 classification (`ElementaryStream.Class`) and PES headers. A `Demuxer` follows the PAT and PMTs and
 calls the handlers added with `Handle`, each through the handler interfaces it has
 (`PacketHandler`, `PATHandler`, `PMTHandler`, `SDTHandler`, `SectionHandler`, `PESHandler`), so a
-tool is built from the handlers of what it reads. New analysis code goes on this layer. mp2ts-info
-uses it; the other analysis tools still use go-astits, and the mp2ts-loop engine its own packet
-helpers (`loop_packet.go`), until they are moved over.
+tool is built from the handlers of what it reads. `Run` reads ahead until it has the PAT and PMTs, so
+that the packets before them are handled too. All the analysis tools use this layer; the mp2ts-loop
+engine still has its own packet helpers (`loop_packet.go`).
 
-**Key types:**
-- `Options` (`utils.go`) — Configuration struct used by all tools. Each tool's `parseOptions()` sets tool-specific defaults and wires up `flag` parsing.
-- `JsonPrinter` (`printer.go`) — Conditional JSON output writer. Methods like `Print(data, show bool)` only emit when `show` is true.
-- `AvcPS` / `HevcPS` (`avc.go`, `hevc.go`) — Parameter set state machines that track SPS/PPS/VPS, detect changes via hex comparison, and avoid redundant output.
-- `NaluFrameData` (`nalu.go`) — Per-frame output: PID, PTS/DTS, frame type (I/P/B), NAL unit details.
-- `StreamStatistics` (`statistics.go`) — Frame rate and GoP duration calculated from timestamp steps.
+**Entry points, each a `ts.Demuxer` with the handlers of one tool:**
+- `AnalyzeInfo()` (`info.go`) — mp2ts-info: the handlers `tableInfo`, `pidStats` (`info_pids.go`:
+  packets, continuity, PCR, bitrates, PES arrival times), `esStats` (`info_es.go`, with video
+  parameters in `info_video.go` and audio headers in `info_audio.go`) and `cueList`
+  (`info_scte35.go`). It returns an `InfoReport`, written as JSON or as text (`info_text.go`).
+- `ListVideo()` (`pictures.go`) — mp2ts-nallister and mp2ts-pslister, which differ in their
+  `ListOptions`: `streamLister`, `videoLister` (pictures with NAL units, SEI and slice data;
+  parameter sets through `paramSets` in `paramsets.go`, one tracker for H.264 and H.265) and
+  `ancLister` (`smpte2038.go`). Records (`records.go`) go to a `RecordWriter` as JSON or as text.
+- `ExtractES()` (`extract.go`) — mp2ts-extract: the PES payloads of one stream.
 
-**Main parse functions in `parser.go`:**
-- `ParseAll()` — Full analysis: stream info, parameter sets, NAL units, SEI, statistics
-- `FilterPids()` — Drop specified PIDs, rewrite PAT/PMT
+Pictures and audio frames are read with the mp2ts-loop inspectors in `loop_es.go`, and the video
+summary of mp2ts-nallister is the `VideoInfo` of mp2ts-info, so the tools agree. `WriteJSON`
+(`output.go`) writes all new JSON, and `Command` (`cli.go`) is the command line that the tools share.
 
 **Other entry points:**
-- `AnalyzeInfo()` (`info.go`) — mp2ts-info: a `ts.Demuxer` with the handlers `tableInfo`, `pidStats`
-  (`info_pids.go`: packets, continuity, PCR, bitrates, PES arrival times), `esStats` (`info_es.go`,
-  with video parameters in `info_video.go` and audio headers in `info_audio.go`) and `cueList`
-  (`info_scte35.go`). It returns an `InfoReport`, written as JSON or as text (`info_text.go`). Pictures
-  and audio frames are read with the mp2ts-loop inspectors in `loop_es.go`, so the two tools agree.
-- `ExtractES()` (`extract.go`) — Elementary stream extraction to Annex B format
+- `FilterPids()` (`pidfilter.go`) — mp2ts-pidfilter: drop PIDs from the PMT, with gots.
 - `PrepareLoop()` / `Loop.WriteLaps()` (`loop.go`) — The mp2ts-loop pipeline: scan the mapped input once into a `streamIndex` (`loop_scan.go`, with access points, picture numbering, field structure (field pictures, field order, pulldown), seam marking and audio frame headers in `loop_es.go`), choose the loop (`loop_plan.go`), build one lap from the window's own packets (`loop_segment.go`), and write laps with per-lap patching and audio and data PES moved across the seam with their pictures (`loop_lap.go`) to a writer or paced UDP (`loop_send.go`). Packet bytes are read and patched in place (`loop_packet.go`); no TS library is used there. MPEG-2 video is parsed from start codes (`mpeg2video.go`). SCTE-35 cues (`loop_scte35.go`, parsed with gots) are kept only if their whole break is inside the loop, and re-stamped per lap (`pts_adjustment`, event IDs, CRC_32). `cmd/mp2ts-loop/PLAN.md` has the design notes.
 
-**Two TS libraries are still used, beside `internal/ts`:**
-- `go-astits` — High-level demuxing (PAT/PMT/PES extraction). Used by mp2ts-nallister, mp2ts-pslister
-  and mp2ts-extract.
-- `gots/v2` — SCTE-35 section parsing (mp2ts-info, mp2ts-loop), PID filtering and mp2ts-timeshift.
+**One TS library is still used, beside `internal/ts`:**
+- `gots/v2` — SCTE-35 section parsing (mp2ts-info, mp2ts-loop), mp2ts-pidfilter and mp2ts-timeshift.
 
 **Timestamp handling (`const.go`):**
 - 90kHz timescale (`TimeScale = 90000`), 33-bit PTS wrap (`PtsWrap = 1 << 33`)
@@ -78,18 +75,26 @@ helpers (`loop_packet.go`), until they are moved over.
 
 ### cmd/ — CLI tools
 
-Every tool follows the same 3-function pattern in `main.go`:
-1. `parseOptions()` — Returns `internal.Options` with tool-specific flag defaults
-2. A parse function — Calls the appropriate `internal.Parse*()` function
-3. `main()` — Calls `internal.ParseParams(parseOptions)` then `internal.Execute(os.Stdout, o, inFile, parseFn)`. Execute handles context/SIGINT, file open/close, and error reporting.
-
 Tools: `mp2ts-info`, `mp2ts-nallister`, `mp2ts-pslister`, `mp2ts-extract`, `mp2ts-timeshift`, `mp2ts-pidfilter`, `mp2ts-loop`.
 
-`mp2ts-loop` and `mp2ts-info` are the exceptions to the 3-function pattern. `mp2ts-loop` has its own `Options`, scan/loop dispatch, and outputs (file/stdout/UDP) in `cmd/mp2ts-loop/main.go` rather than going through `Execute`. `mp2ts-info` has its own options and a testable `run()` in `cmd/mp2ts-info/main.go`.
+A tool's `main.go` has a `run(args, stdout, stderr)` that tests call, with `main()` around it. It
+makes an `internal.Command` with the tool's description and examples, adds its own flags (each tool
+has its own small options, there is no shared options struct), opens the input with
+`internal.OpenInput` ("-" is stdin), and calls the entry point of the tool with an
+`internal.InterruptContext`, so that an interrupt ends the reading and what was read is written.
+
+`mp2ts-loop` and `mp2ts-timeshift` have their own `main.go` layout: `mp2ts-loop` with scan/loop
+dispatch and outputs (file/stdout/UDP), `mp2ts-timeshift` with its packet loop on gots.
 
 ### Testing
 
-Golden file tests in `internal/parser_test.go` (analysis tools), `internal/info_test.go` (mp2ts-info, golden `testdata/golden_info_*.json` and `.txt`) and `internal/loop_scan_test.go` (`mp2ts-loop -scan` reports, golden `testdata/golden_scan_*.json`). `internal/ts` has unit tests with packets built in `testutil_test.go`. Test cases run various `Options` configurations against `.ts` files in `internal/testdata/` and compare output to the golden files. The mp2ts-loop tests (`loop_test.go`, `loop_unit_test.go`) also build synthetic constant-rate streams with a small muxer in `loop_testutil_test.go`.
+Golden file tests compare output with files in `internal/testdata/`: `internal/info_test.go`
+(mp2ts-info, `golden_info_*.json` and `.txt`), `internal/list_test.go` (mp2ts-nallister and
+mp2ts-pslister, `golden_nalus_*` and `golden_ps_*`) and `internal/loop_scan_test.go`
+(`mp2ts-loop -scan` reports, `golden_scan_*.json`). `internal/ts` has unit tests with packets built
+in `testutil_test.go`. The mp2ts-loop tests (`loop_test.go`, `loop_unit_test.go`) build synthetic
+constant-rate streams with a small muxer in `loop_testutil_test.go`, which the mp2ts-info and listing
+tests use too. Each tool's `main_test.go` runs its `run()`.
 
 - Run `go test ./internal -update` to regenerate golden files after intentional output changes
 - Golden files normalize `\r\n` to `\n` for cross-platform compatibility

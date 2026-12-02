@@ -1,153 +1,136 @@
 package internal
 
 import (
-	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 
-	"github.com/Eyevinn/mp4ff/avc"
-	"github.com/Eyevinn/mp4ff/hevc"
-	"github.com/asticode/go-astits"
+	"github.com/Eyevinn/mp2ts-tools/internal/ts"
 )
 
-// ExtractES extracts elementary stream from a TS file
-func ExtractES(ctx context.Context, textWriter io.Writer, esWriter io.Writer, f io.Reader, o Options) error {
-	rd := bufio.NewReaderSize(f, 1000*PacketSize)
-	dmx := astits.NewDemuxer(ctx, rd)
-	pmtPID := -1
-	esKinds := make(map[uint16]string)
-	targetPID := uint16(0)
-	extracting := false
-	hasAVCPS := false
-	hasHEVCPS := false
-	jp := &JsonPrinter{W: textWriter, Indent: o.Indent}
+// ExtractOptions say what ExtractES extracts.
+type ExtractOptions struct {
+	// PID is the PID of the stream to extract. Zero is the first video stream.
+	PID int
+	// WaitForPS starts an H.264 or H.265 stream at the first access unit with
+	// an SPS and a PPS, and an MPEG-2 video stream at the first sequence
+	// header, so that the output can be decoded from its start.
+	WaitForPS bool
+}
 
-dataLoop:
-	for {
-		// Check if context was cancelled
-		select {
-		case <-ctx.Done():
-			break dataLoop
-		default:
-		}
+// extractor writes the PES payloads of one stream.
+type extractor struct {
+	opts ExtractOptions
+	w    io.Writer
+	stop func()
+	// pid is the PID being extracted, 0 until a PMT has it.
+	pid     int
+	codec   string
+	pes     int
+	started bool
+	written ExtractRecord
+	err     error
+}
 
-		d, err := dmx.NextData()
-		if err != nil {
-			if err.Error() == "astits: no more packets" {
-				break dataLoop
-			}
-			return fmt.Errorf("reading next data %w", err)
-		}
-
-		// Print PID information
-		if pmtPID < 0 && d.PMT != nil {
-			// Loop through elementary streams
-			for _, es := range d.PMT.ElementaryStreams {
-				streamInfo := ParseAstitsElementaryStreamInfo(es)
-				if streamInfo != nil {
-					esKinds[es.ElementaryPID] = streamInfo.Codec
-					jp.Print(streamInfo, o.ShowStreamInfo)
-
-					// Select target PID
-					if targetPID == 0 && (streamInfo.Codec == "AVC" || streamInfo.Codec == "HEVC") {
-						if o.ExtractPID == 0 {
-							// Auto-select first video PID
-							targetPID = es.ElementaryPID
-						} else if int(es.ElementaryPID) == o.ExtractPID {
-							// User-specified PID
-							targetPID = es.ElementaryPID
-						}
-					}
-				}
-			}
-			pmtPID = int(d.PID)
-
-			if targetPID == 0 {
-				if o.ExtractPID == 0 {
-					return fmt.Errorf("no video PID found in stream")
-				}
-				return fmt.Errorf("specified PID %d not found or not a video stream", o.ExtractPID)
-			}
-		}
-
-		if pmtPID == -1 {
-			continue
-		}
-
-		pes := d.PES
-		if pes == nil || d.PID != targetPID {
-			continue
-		}
-
-		codec := esKinds[d.PID]
-		data := pes.Data
-
-		// Check for parameter sets based on codec
-		switch codec {
-		case "AVC":
-			if o.WaitForPS && !hasAVCPS {
-				// Check if this PES contains SPS and PPS
-				nalus := avc.ExtractNalusFromByteStream(data)
-				hasSPS := false
-				hasPPS := false
-				for _, nalu := range nalus {
-					naluType := avc.GetNaluType(nalu[0])
-					switch naluType {
-					case avc.NALU_SPS:
-						hasSPS = true
-					case avc.NALU_PPS:
-						hasPPS = true
-					}
-				}
-				if hasSPS && hasPPS {
-					hasAVCPS = true
-					extracting = true
-				}
-			} else if !o.WaitForPS {
-				extracting = true
-			}
-
-		case "HEVC":
-			if o.WaitForPS && !hasHEVCPS {
-				// Check if this PES contains SPS and PPS (and optionally VPS)
-				nalus := avc.ExtractNalusFromByteStream(data)
-				hasSPS := false
-				hasPPS := false
-				for _, nalu := range nalus {
-					naluType := hevc.GetNaluType(nalu[0])
-					switch naluType {
-					case hevc.NALU_SPS:
-						hasSPS = true
-					case hevc.NALU_PPS:
-						hasPPS = true
-					}
-				}
-				if hasSPS && hasPPS {
-					hasHEVCPS = true
-					extracting = true
-				}
-			} else if !o.WaitForPS {
-				extracting = true
-			}
-
-		default:
-			// For non-video codecs, start extracting immediately
-			extracting = true
-		}
-
-		// Write PES payload to output if we're extracting
-		if extracting {
-			_, err := esWriter.Write(data)
-			if err != nil {
-				return fmt.Errorf("writing elementary stream data: %w", err)
-			}
-		}
+func (e *extractor) fail(err error) {
+	if e.err == nil {
+		e.err = err
+		e.stop()
 	}
+}
 
-	if !extracting {
-		return fmt.Errorf("no parameter sets found in stream, extraction did not start")
+func (e *extractor) HandlePMT(pmt *ts.PMT) {
+	if e.pid != 0 {
+		return
 	}
+	for i := range pmt.Streams {
+		es := &pmt.Streams[i]
+		class := es.Class()
+		switch {
+		case e.opts.PID == 0 && class.Kind != ts.KindVideo, e.opts.PID != 0 && es.PID != e.opts.PID:
+			continue
+		case class.Sections:
+			e.fail(fmt.Errorf("PID %d carries sections, not an elementary stream", es.PID))
+			return
+		}
+		e.pid, e.codec = es.PID, class.Codec
+		return
+	}
+}
 
-	return jp.Error()
+// startsDecoding reports an access unit that a decoder can start at, as far as
+// its parameter sets go.
+func startsDecoding(codec string, es []byte) bool {
+	var sps, pps bool
+	switch codec {
+	case ts.CodecAVC:
+		forEachStartCode(es, func(pos int) bool {
+			sps = sps || es[pos]&0x1f == avcNaluSPS
+			pps = pps || es[pos]&0x1f == avcNaluPPS
+			return !sps || !pps
+		})
+	case ts.CodecHEVC:
+		forEachStartCode(es, func(pos int) bool {
+			sps = sps || hevcNaluType(es[pos]) == hevcNaluSPS
+			pps = pps || hevcNaluType(es[pos]) == hevcNaluPPS
+			return !sps || !pps
+		})
+	case ts.CodecMPEG1Video, ts.CodecMPEG2Video:
+		return len(mpeg2SequenceHeaders(es)) > 0
+	default:
+		return true
+	}
+	return sps && pps
+}
+
+func (e *extractor) HandlePES(pes *ts.PES) {
+	if e.err != nil || pes.PID != e.pid {
+		return
+	}
+	e.pes++
+	if !e.started {
+		if e.opts.WaitForPS && !startsDecoding(e.codec, pes.Data) {
+			return
+		}
+		e.started = true
+	}
+	if _, err := e.w.Write(pes.Data); err != nil {
+		e.fail(fmt.Errorf("writing elementary stream data: %w", err))
+		return
+	}
+	e.written.PES++
+	e.written.Bytes += int64(len(pes.Data))
+	if pes.Damaged {
+		e.written.DamagedPES++
+	}
+}
+
+// ExtractES reads the transport stream of src and writes the elementary
+// stream of one of its streams, the payloads of its PES packets, to w: for
+// H.264 and H.265 the Annex B byte stream. It writes a record for each stream
+// of the programs to info, and at the end one of what it extracted.
+func ExtractES(ctx context.Context, src ts.Source, w io.Writer, info *RecordWriter, opts ExtractOptions) error {
+	d := ts.NewDemuxer()
+	e := &extractor{opts: opts, w: w, stop: d.Stop}
+	d.Handle(newStreamLister(info))
+	d.Handle(e)
+	err := d.Run(ctx, src)
+	switch {
+	case e.err != nil:
+		return e.err
+	case err != nil && !errors.Is(err, context.Canceled):
+		return err
+	case e.pid == 0 && opts.PID == 0:
+		return fmt.Errorf("no video stream found")
+	case e.pid == 0:
+		return fmt.Errorf("PID %d is not a stream of any program", opts.PID)
+	case e.pes == 0:
+		return fmt.Errorf("no PES packets found on PID %d", e.pid)
+	case !e.started:
+		return fmt.Errorf("no parameter sets found in the stream of PID %d: nothing extracted", e.pid)
+	}
+	e.written.PID = e.pid
+	info.Write(e.written)
+	return info.Err()
 }

@@ -98,15 +98,17 @@ type Demuxer struct {
 	sectionHandlers []SectionHandler
 	pesHandlers     []PESHandler
 
-	pids    [NumPIDs]*pidState
-	tables  map[sectionKey][]byte
-	stopped bool
-	stats   DemuxStats
+	pids   [NumPIDs]*pidState
+	tables map[sectionKey][]byte
+	// programs are the programs of the PAT, with whether their PMT is read.
+	programs map[uint16]bool
+	stopped  bool
+	stats    DemuxStats
 }
 
 // NewDemuxer returns a Demuxer without handlers.
 func NewDemuxer() *Demuxer {
-	d := &Demuxer{tables: make(map[sectionKey][]byte)}
+	d := &Demuxer{tables: make(map[sectionKey][]byte), programs: make(map[uint16]bool)}
 	d.pid(PIDPAT).role = rolePAT
 	d.pid(PIDSDT).role = roleSDT
 	return d
@@ -154,9 +156,15 @@ func (d *Demuxer) Stats() DemuxStats {
 // handler calls Stop, or ctx is done. It then hands on the PES packets that
 // were still open. It returns the error of the source or of ctx, and nil at
 // the end of the source.
+//
+// An input seldom starts with its PAT and PMTs. Run reads ahead until it has
+// them, at most maxReadAhead packets, and tells the table handlers. It then
+// feeds the packets from the first one, so that the PES packets and sections
+// before the tables are handled as those after them.
 func (d *Demuxer) Run(ctx context.Context, src Source) error {
 	const checkEvery = 1024
 	var err error
+	ahead := &readAhead{sections: make(map[int]*SectionAssembler)}
 	for n := 0; !d.stopped; n++ {
 		if n%checkEvery == 0 {
 			if err = ctx.Err(); err != nil {
@@ -170,10 +178,74 @@ func (d *Demuxer) Run(ctx context.Context, src Source) error {
 			}
 			break
 		}
-		d.Feed(p)
+		switch {
+		case ahead == nil:
+			d.Feed(p)
+		case !d.learn(ahead, p):
+			d.replay(ahead)
+			ahead = nil
+		}
+	}
+	if ahead != nil {
+		d.replay(ahead)
 	}
 	d.Flush()
 	return err
+}
+
+// maxReadAhead is the number of packets that Run reads to find the PAT and
+// the PMTs before it gives up waiting for them: 7.5 MB.
+var maxReadAhead = 40_000
+
+// readAhead keeps the packets that are read before the tables are known.
+type readAhead struct {
+	data     []byte
+	index    []int64
+	arrival  []time.Time
+	sections map[int]*SectionAssembler // of the PAT and the PMT PIDs
+}
+
+// learn keeps a packet for replay, reads it for the PAT and the PMTs, and
+// reports whether more packets are to be read ahead.
+func (d *Demuxer) learn(a *readAhead, p *Packet) bool {
+	b := p.Data
+	a.data = append(a.data, b...)
+	a.index = append(a.index, p.Index)
+	a.arrival = append(a.arrival, p.Arrival)
+	pid := PID(b)
+	st := d.pids[pid]
+	if st != nil && (st.role == rolePAT || st.role == rolePMT) && !TransportError(b) && !Corrupt(b) &&
+		Scrambling(b) == 0 {
+		sections := a.sections[pid]
+		if sections == nil {
+			sections = &SectionAssembler{}
+			a.sections[pid] = sections
+		}
+		if payload := Payload(b); payload != nil {
+			role := st.role
+			sections.Add(payload, PUSI(b), func(s []byte) { d.table(role, pid, s, false) })
+		}
+	}
+	return !d.tablesRead() && len(a.index) < maxReadAhead
+}
+
+// tablesRead reports that the PAT and the PMT of each of its programs are read.
+func (d *Demuxer) tablesRead() bool {
+	for _, read := range d.programs {
+		if !read {
+			return false
+		}
+	}
+	return len(d.programs) > 0
+}
+
+// replay feeds the packets that were read ahead.
+func (d *Demuxer) replay(a *readAhead) {
+	var p Packet
+	for i := 0; i < len(a.index) && !d.stopped; i++ {
+		p = Packet{Data: a.data[i*PacketSize : (i+1)*PacketSize], Index: a.index[i], Arrival: a.arrival[i]}
+		d.Feed(&p)
+	}
 }
 
 func (d *Demuxer) pid(pid int) *pidState {
@@ -293,34 +365,67 @@ func (d *Demuxer) changed(pid int, s []byte) bool {
 }
 
 func (d *Demuxer) section(st *pidState, p *Packet, s []byte) {
-	switch st.role {
+	if st.role != roleSections {
+		d.table(st.role, p.PID, s, true)
+		return
+	}
+	sec := Section{PID: p.PID, Data: s, Packet: p.Index, Arrival: p.Arrival, Stream: st.stream}
+	for _, h := range d.sectionHandlers {
+		h.HandleSection(&sec)
+	}
+}
+
+// table handles a section of the PAT, of a PMT or of the SDT, by the role of
+// its PID: when it is new or has changed, it tells the handlers. count says
+// whether a damaged section is counted, which it is not when reading ahead,
+// as the section comes again.
+func (d *Demuxer) table(role pidRole, pid int, s []byte, count bool) {
+	failed := func() {
+		if count {
+			d.stats.TableErrors++
+		}
+	}
+	// current reports a section that applies now. One for later use
+	// (current_next_indicator 0) is skipped without counting.
+	current := func() bool {
+		if len(s) < longSection || !SectionSyntax(s) || CRC32(s) != 0 {
+			failed()
+			return false
+		}
+		return s[5]&0x01 != 0
+	}
+	switch role {
 	case rolePAT:
-		if s[0] != TableIDPAT || !d.currentTable(s) || !d.changed(p.PID, s) {
+		if s[0] != TableIDPAT || !current() || !d.changed(pid, s) {
 			return
 		}
 		pat, err := ParsePAT(s)
 		if err != nil {
-			d.stats.TableErrors++
+			failed()
 			return
 		}
 		for _, prog := range pat.Programs {
 			if pst := d.pid(prog.PMTPID); pst.role == roleNone {
 				pst.role = rolePMT
 			}
+			if _, known := d.programs[prog.Number]; !known {
+				d.programs[prog.Number] = false
+			}
 		}
 		for _, h := range d.patHandlers {
 			h.HandlePAT(pat)
 		}
 	case rolePMT:
-		if s[0] != TableIDPMT || !d.currentTable(s) || !d.changed(p.PID, s) {
+		if s[0] != TableIDPMT || !current() || !d.changed(pid, s) {
 			return
 		}
 		pmt, err := ParsePMT(s)
 		if err != nil {
-			d.stats.TableErrors++
+			failed()
 			return
 		}
-		pmt.PID = p.PID
+		pmt.PID = pid
+		d.programs[pmt.ProgramNumber] = true
 		for i := range pmt.Streams {
 			es := &pmt.Streams[i]
 			est := d.pid(es.PID)
@@ -338,32 +443,16 @@ func (d *Demuxer) section(st *pidState, p *Packet, s []byte) {
 			h.HandlePMT(pmt)
 		}
 	case roleSDT:
-		if (s[0] != TableIDSDTActual && s[0] != TableIDSDTOther) || !d.currentTable(s) || !d.changed(p.PID, s) {
+		if (s[0] != TableIDSDTActual && s[0] != TableIDSDTOther) || !current() || !d.changed(pid, s) {
 			return
 		}
 		sdt, err := ParseSDT(s)
 		if err != nil {
-			d.stats.TableErrors++
+			failed()
 			return
 		}
 		for _, h := range d.sdtHandlers {
 			h.HandleSDT(sdt)
 		}
-	case roleSections:
-		sec := Section{PID: p.PID, Data: s, Packet: p.Index, Arrival: p.Arrival, Stream: st.stream}
-		for _, h := range d.sectionHandlers {
-			h.HandleSection(&sec)
-		}
 	}
-}
-
-// currentTable reports a section of a table that applies now, and counts one
-// that is damaged. A section for later use (current_next_indicator 0) is
-// skipped without counting.
-func (d *Demuxer) currentTable(s []byte) bool {
-	if len(s) < longSection || !SectionSyntax(s) || CRC32(s) != 0 {
-		d.stats.TableErrors++
-		return false
-	}
-	return s[5]&0x01 != 0
 }

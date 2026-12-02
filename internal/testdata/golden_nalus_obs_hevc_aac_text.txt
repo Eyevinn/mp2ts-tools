@@ -1,0 +1,63 @@
+256 stream video hevc
+257 stream audio aac
+256 pts=1920 type=I rai poc=0 qp=29 size=12990 nalus=AUD_35,VPS_32,SPS_33,PPS_34,SEI_39[UserDataUnregistered],RAP_IDR_20
+256 pts=4920 type=P poc=1 qp=32 size=420 nalus=AUD_35,NonRAP_Trail_1
+256 pts=7920 type=P poc=2 qp=31 size=343 nalus=AUD_35,NonRAP_Trail_1
+256 pts=10920 type=P poc=3 qp=30 size=438 nalus=AUD_35,NonRAP_Trail_1
+256 pts=13920 type=P poc=4 qp=29 size=4963 nalus=AUD_35,NonRAP_Trail_1
+256 pts=16920 type=P poc=5 qp=28 size=802 nalus=AUD_35,NonRAP_Trail_1
+256 pts=19920 type=P poc=6 qp=27 size=627 nalus=AUD_35,NonRAP_Trail_1
+256 pts=22920 type=P poc=7 qp=26 size=2411 nalus=AUD_35,NonRAP_Trail_1
+256 pts=25920 type=P poc=8 qp=25 size=744 nalus=AUD_35,NonRAP_Trail_1
+256 pts=28920 type=P poc=9 qp=24 size=730 nalus=AUD_35,NonRAP_Trail_1
+256 pts=31920 type=P poc=10 qp=23 size=5516 nalus=AUD_35,NonRAP_Trail_1
+256 pts=34920 type=P poc=11 qp=22 size=762 nalus=AUD_35,NonRAP_Trail_1
+256 pts=37920 type=P poc=12 qp=21 size=807 nalus=AUD_35,NonRAP_Trail_1
+256 pts=40920 type=P poc=13 qp=22 size=1673 nalus=AUD_35,NonRAP_Trail_1
+256 pts=43920 type=P poc=14 qp=22 size=360 nalus=AUD_35,NonRAP_Trail_1
+256 pts=46920 type=P poc=15 qp=22 size=265 nalus=AUD_35,NonRAP_Trail_1
+256 pts=49920 type=P poc=16 qp=22 size=803 nalus=AUD_35,NonRAP_Trail_1
+256 pts=52920 type=P poc=17 qp=22 size=268 nalus=AUD_35,NonRAP_Trail_1
+256 pts=55920 type=P poc=18 qp=22 size=183 nalus=AUD_35,NonRAP_Trail_1
+256 pts=58920 type=P poc=19 qp=22 size=703 nalus=AUD_35,NonRAP_Trail_1
+256 pts=61920 type=P poc=20 qp=22 size=353 nalus=AUD_35,NonRAP_Trail_1
+256 pts=64920 type=P poc=21 qp=22 size=469 nalus=AUD_35,NonRAP_Trail_1
+256 pts=67920 type=P poc=22 qp=22 size=916 nalus=AUD_35,NonRAP_Trail_1
+256 pts=70920 type=P poc=23 qp=22 size=434 nalus=AUD_35,NonRAP_Trail_1
+256 pts=73920 type=P poc=24 qp=22 size=240 nalus=AUD_35,NonRAP_Trail_1
+256 pts=76920 type=P poc=25 qp=22 size=613 nalus=AUD_35,NonRAP_Trail_1
+256 pts=79920 type=P poc=26 qp=22 size=302 nalus=AUD_35,NonRAP_Trail_1
+256 pts=82920 type=P poc=27 qp=22 size=164 nalus=AUD_35,NonRAP_Trail_1
+256 pts=85920 type=P poc=28 qp=22 size=482 nalus=AUD_35,NonRAP_Trail_1
+256 pts=88920 type=P poc=29 qp=22 size=363 nalus=AUD_35,NonRAP_Trail_1
+256 pts=91920 type=I rai poc=0 qp=22 size=24393 nalus=AUD_35,VPS_32,SPS_33,PPS_34,RAP_IDR_20
+256 pts=94920 type=P poc=1 qp=22 size=413 nalus=AUD_35,NonRAP_Trail_1
+256 pts=97920 type=P poc=2 qp=22 size=411 nalus=AUD_35,NonRAP_Trail_1
+256 pts=100920 type=P poc=3 qp=22 size=304 nalus=AUD_35,NonRAP_Trail_1
+256 pts=103920 type=P poc=4 qp=22 size=577 nalus=AUD_35,NonRAP_Trail_1
+256 pts=106920 type=P poc=5 qp=22 size=285 nalus=AUD_35,NonRAP_Trail_1
+256 pts=109920 type=P poc=6 qp=22 size=219 nalus=AUD_35,NonRAP_Trail_1
+256 pts=112920 type=P poc=7 qp=22 size=495 nalus=AUD_35,NonRAP_Trail_1
+256 pts=115920 type=P poc=8 qp=22 size=387 nalus=AUD_35,NonRAP_Trail_1
+256 pts=118920 type=P poc=9 qp=22 size=460 nalus=AUD_35,NonRAP_Trail_1
+256 pts=121920 type=P poc=10 qp=22 size=647 nalus=AUD_35,NonRAP_Trail_1
+256 pts=124920 type=P poc=11 qp=22 size=398 nalus=AUD_35,NonRAP_Trail_1
+256 pts=127920 type=P poc=12 qp=22 size=224 nalus=AUD_35,NonRAP_Trail_1
+256 pts=130920 type=P poc=13 qp=22 size=637 nalus=AUD_35,NonRAP_Trail_1
+256 pts=133920 type=P poc=14 qp=22 size=555 nalus=AUD_35,NonRAP_Trail_1
+256 pts=136920 type=P poc=15 qp=22 size=341 nalus=AUD_35,NonRAP_Trail_1
+256 pts=139920 type=P poc=16 qp=21 size=910 nalus=AUD_35,NonRAP_Trail_1
+256 pts=142920 type=P poc=17 qp=20 size=2153 nalus=AUD_35,NonRAP_Trail_1
+256 pts=145920 type=P poc=18 qp=19 size=1213 nalus=AUD_35,NonRAP_Trail_1
+256 pts=148920 type=P poc=19 qp=19 size=2449 nalus=AUD_35,NonRAP_Trail_1
+256 pts=151920 type=P poc=20 qp=19 size=409 nalus=AUD_35,NonRAP_Trail_1
+256 pts=154920 type=P poc=21 qp=19 size=288 nalus=AUD_35,NonRAP_Trail_1
+256 pts=157920 type=P poc=22 qp=19 size=1364 nalus=AUD_35,NonRAP_Trail_1
+256 pts=160920 type=P poc=23 qp=19 size=461 nalus=AUD_35,NonRAP_Trail_1
+256 pts=163920 type=P poc=24 qp=19 size=332 nalus=AUD_35,NonRAP_Trail_1
+256 pts=166920 type=P poc=25 qp=19 size=1126 nalus=AUD_35,NonRAP_Trail_1
+256 pts=169920 type=P poc=26 qp=19 size=530 nalus=AUD_35,NonRAP_Trail_1
+256 pts=172920 type=P poc=27 qp=19 size=343 nalus=AUD_35,NonRAP_Trail_1
+256 pts=175920 type=P poc=28 qp=19 size=978 nalus=AUD_35,NonRAP_Trail_1
+256 pts=178920 type=P poc=29 qp=19 size=391 nalus=AUD_35,NonRAP_Trail_1
+256 summary: 60 pictures, 640x360 Main@4.0 4:2:0 8 bit, 30 fps progressive, BT.709, GOP 1000 ms, 2 closed-gop

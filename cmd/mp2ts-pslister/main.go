@@ -1,47 +1,54 @@
 package main
 
 import (
-	"context"
-	"flag"
 	"fmt"
 	"io"
-	"log"
 	"os"
-	"strings"
 
 	"github.com/Eyevinn/mp2ts-tools/internal"
+	"github.com/Eyevinn/mp2ts-tools/internal/ts"
 )
 
-var usg = `Usage of %s:
+const description = `lists the parameter sets of the H.264 and H.265 video streams of an MPEG-2
+transport stream: SPS and PPS, and for H.265 also VPS.
 
-%s lists parameter sets in TS files
-`
+A parameter set is written when it is first seen and again when it changes,
+with its bytes as hex and its fields. A record for each stream comes first.
+Records are JSON, or text with -text.`
 
-func parseOptions() internal.Options {
-	opts := internal.Options{ShowStreamInfo: true, ShowService: false, ShowPS: true, VerbosePSInfo: true, Indent: true, ShowNALU: false, ShowSEIDetails: false, ShowStatistics: false}
-	flag.IntVar(&opts.MaxNrPictures, "max", 0, "max nr pictures to parse")
-	flag.BoolVar(&opts.Version, "version", false, "print version")
-
-	flag.Usage = func() {
-		parts := strings.Split(os.Args[0], "/")
-		name := parts[len(parts)-1]
-		fmt.Fprintf(os.Stderr, usg, name, name)
-		fmt.Fprintf(os.Stderr, "\nRun as: %s [options] file.ts (- for stdin) with options:\n\n", name)
-		flag.PrintDefaults()
+func run(args []string, stdout, stderr io.Writer) error {
+	cmd := internal.NewCommand(args, stdout, stderr, description,
+		"input.ts                 # every parameter set, with its fields",
+		"-details=false input.ts  # only the bytes",
+		"-max 100 input.ts        # of the first 100 pictures")
+	opts := internal.ListOptions{ParameterSets: true}
+	var pids string
+	var indent, text bool
+	cmd.IntVar(&opts.MaxPictures, "max", 0, "max nr pictures to parse (default all)")
+	cmd.StringVar(&pids, "pid", "", "video PIDs to list, as 256 or 256,512 (default all)")
+	cmd.BoolVar(&opts.PSDetails, "details", true, "print the fields of the parameter sets")
+	cmd.BoolVar(&text, "text", false, "write a line of text for each record instead of JSON")
+	cmd.BoolVar(&indent, "indent", true, "indent JSON output")
+	input, ok, err := cmd.ParseInput(args)
+	if !ok {
+		return err
 	}
-
-	flag.Parse()
-	return opts
-}
-
-func parsePSInfo(ctx context.Context, w io.Writer, f io.Reader, o internal.Options) error {
-	return internal.ParseAll(ctx, w, f, o)
+	if opts.PIDs, err = internal.ParsePIDs(pids); err != nil {
+		return err
+	}
+	in, err := internal.OpenInput(input)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = in.Close() }()
+	ctx, stop := internal.InterruptContext()
+	defer stop()
+	return internal.ListVideo(ctx, ts.NewReader(in), internal.NewRecordWriter(stdout, indent, text), opts)
 }
 
 func main() {
-	o, inFile := internal.ParseParams(parseOptions)
-	err := internal.Execute(os.Stdout, o, inFile, parsePSInfo)
-	if err != nil {
-		log.Fatal(err)
+	if err := run(os.Args, os.Stdout, os.Stderr); err != nil {
+		fmt.Fprintf(os.Stderr, "error: %v\n", err)
+		os.Exit(1)
 	}
 }

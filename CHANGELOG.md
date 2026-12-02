@@ -11,7 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - mp2ts-info is rewritten: it reads the whole input and writes one JSON document, in a new format,
   with programs, streams, descriptors, video and audio details, bitrates and errors. `-service` is gone
-- Go 1.27 is required
+- mp2ts-nallister has a new record format: `type` for `imgType`, NAL units of one type in a row as
+  one entry with `count`, `sei` for the SEI messages, and `rai` and `dts` only when set
+- mp2ts-nallister, mp2ts-pslister and mp2ts-extract list streams as `kind` and `codec` in lower
+  case, as mp2ts-info does. mp2ts-nallister ends with the video summary of mp2ts-info, not `frameRate` and `GoPDuration`
+- mp2ts-nallister, mp2ts-pslister, mp2ts-info and mp2ts-extract read the pictures before the first PMT too
+- Go 1.27 is required, and go-astits is no longer used
 - mp2ts-loop has a new engine: a lap is the source's own packets, with only what a seam needs
   patched (continuity counters, PCR, timestamps, the first and last audio PES)
 - mp2ts-loop loops variable-rate streams with their source timing, and keeps the PCR within 40 ms
@@ -33,6 +38,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - mp2ts-info `-text` writes a summary to read, and `-duration` limits how much of the stream is read
 - mp2ts-info tells private streams by their descriptors (teletext, DVB subtitles, SMPTE ST 2038,
   AC-3 and others), and reads 192- and 204-byte packets
+- mp2ts-nallister and mp2ts-pslister `-text` writes a line of text for each record, and `-pid` chooses
+  the video PIDs. mp2ts-nallister `-ps` lists parameter sets, and it lists MPEG-2 video pictures
+- mp2ts-extract extracts any PES stream with `-pid`, as audio, and reports what it extracted
 - mp2ts-loop loops AVC and HEVC streams without IDR or CRA from recovery point SEI, marked with
   `broken_link_flag` at the seam
 - mp2ts-loop reads E-AC-3, and cuts audio whose frames it does not parse (LATM, S302M, AC-4, or a
@@ -52,6 +60,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - mp2ts-info lists private data streams by default, gives SCTE 35 splice times with `pts_adjustment`,
   and no longer prints the language as a line of text in its JSON
+- mp2ts-nallister and mp2ts-pslister no longer stop at an SEI message that cannot be read, list
+  parameter sets that come in another order than VPS, SPS, PPS, and give the picture type from all slices
+- mp2ts-nallister `-smpte2038` gives line numbers above 255, and lists PES that end with stuffing
 - mp2ts-nallister, mp2ts-pslister and mp2ts-loop no longer panic on a corrupt HEVC slice header,
   with mp4ff v0.63.0. mp2ts-pslister shows the SPS fields that version adds
 - mp2ts-loop no longer repeats the payload of an audio packet that the source sends twice
