@@ -14,11 +14,46 @@ data from MPEG-2 TS streams.
 
 ### mp2ts-info
 
-`mp2ts-info` parses a TS file or stream on stdin and prints information about the video streams in JSON format. Use this for quick stream analysis and metadata extraction.
+`mp2ts-info` describes a transport stream from a file or stdin. It reads all of the input, or as
+much as `-duration` says, and writes one JSON document, or a summary as text with `-text`:
+
+- the transport stream: packet size (188, or 192 and 204 with a timecode or parity around each
+  packet), duration and bitrate measured by the PCR, null packets, continuity and sync errors
+- each program of the PAT: PMT and PCR PIDs, the service name and provider from the SDT, the PCR
+  interval and discontinuities
+- each stream: stream type, codec and language, its descriptors (teletext pages, subtitling,
+  AC-3, registration and others, as hex when not known), bitrate, PES count, PTS range and how long
+  before its decoding time a PES arrives
+- video (H.264, H.265, MPEG-2): resolution, profile and level, chroma format and bit depth, frame
+  rate, progressive or interlaced with field order, aspect ratio, colour, access points and GOP
+  duration
+- audio (AAC, MPEG audio, AC-3, E-AC-3): sample rate, channels, coded bitrate, frames per PES
+- the other PIDs that carry packets, with what they are, and the SCTE 35 messages with their
+  splice time including `pts_adjustment`
+- warnings, as for PIDs that no table lists and PES that arrive after their decoding time
+
+Private streams are told apart by their descriptors: AC-3, E-AC-3, AC-4, DTS, teletext, DVB
+subtitles, SMPTE ST 2038 and others.
+
+**Options:**
+- `-text` - Write a summary as text instead of JSON
+- `-duration D` - Describe this much of the stream, as `10s`; an interrupt (Ctrl-C) also ends
+  the reading and describes what was read
+- `-scte35=false` - Leave out the list of SCTE 35 messages
+- `-indent=false` - Write the JSON on one line
 
 **Example:**
 ```sh
-mp2ts-info video.ts
+mp2ts-info -text video.ts
+```
+
+```
+video.ts: 61742 packets of 188 bytes, 43.366 s, 2.14 Mbit/s, 0.0% null packets
+
+program 1 "Service01" (FFmpeg): PMT PID 4096, PCR PID 256, PCR every 76.8 ms (at most 80.1)
+  PID 256  video     avc       1.75 Mbit/s  720x576 High@4.0 4:2:0 8 bit, 25 fps interlaced top-first, DAR 16:9, GOP 987 ms (640 to 1000), 44 closed-gop
+  PID 259  subtitle  teletext  74 kbit/s    page 888 fra subtitles for hearing impaired, page 889 fra subtitles, 1092 PES
+  PID 260  audio     aac       135 kbit/s   24 kHz stereo, AAC LC, 4 frames/PES, fra
 ```
 
 ### mp2ts-nallister

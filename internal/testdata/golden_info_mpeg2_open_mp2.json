@@ -1,0 +1,130 @@
+{
+  "transport": {
+    "packetSize": 188,
+    "packets": 687,
+    "transportStreamId": 1,
+    "durationMs": 2033.408,
+    "bitrate": 500000,
+    "nullPercent": 2.911
+  },
+  "programs": [
+    {
+      "program": 1,
+      "pmtPid": 4096,
+      "pmtVersion": 0,
+      "pcrPid": 256,
+      "service": {
+        "serviceType": 1,
+        "serviceTypeName": "digital television",
+        "provider": "FFmpeg",
+        "name": "Service01"
+      },
+      "pcr": {
+        "count": 72,
+        "intervalMs": {
+          "min": 6.016,
+          "avg": 28.64,
+          "max": 36.096
+        }
+      },
+      "streams": [
+        {
+          "pid": 256,
+          "streamType": 2,
+          "streamTypeName": "MPEG-2 video",
+          "kind": "video",
+          "codec": "mpeg2video",
+          "video": {
+            "width": 176,
+            "height": 144,
+            "profile": "Main",
+            "level": "Main",
+            "chromaFormat": "4:2:0",
+            "bitDepth": 8,
+            "frameRate": "25",
+            "scan": "progressive",
+            "sampleAspectRatio": "1:1",
+            "displayAspectRatio": "11:9",
+            "signalledBitrate": 300000,
+            "pictures": 50,
+            "accessPoints": {
+              "closed-gop": 1,
+              "open-gop": 4
+            },
+            "gopMs": {
+              "min": 480,
+              "avg": 480,
+              "max": 480
+            },
+            "randomAccessIndicators": 5
+          },
+          "packets": 526,
+          "bitrate": 388314,
+          "pes": 50,
+          "firstPts": 129600,
+          "lastPts": 306000,
+          "durationMs": 1960,
+          "dtsMinusPcrMs": {
+            "min": 303.6,
+            "avg": 535.16,
+            "max": 699.248
+          }
+        },
+        {
+          "pid": 257,
+          "streamType": 3,
+          "streamTypeName": "MPEG-1 audio",
+          "kind": "audio",
+          "codec": "mpeg-audio",
+          "audio": {
+            "sampleRate": 48000,
+            "channels": 1,
+            "channelLayout": "mono",
+            "profile": "MPEG-1 Layer 2",
+            "codedBitrate": 64000,
+            "frames": 84,
+            "framesPerPes": 15,
+            "frameMs": 24
+          },
+          "packets": 90,
+          "bitrate": 61391,
+          "pes": 6,
+          "firstPts": 128698,
+          "lastPts": 290698,
+          "durationMs": 1800,
+          "dtsMinusPcrMs": {
+            "min": 34.954,
+            "avg": 259.658,
+            "max": 496.394
+          }
+        }
+      ]
+    }
+  ],
+  "otherPids": [
+    {
+      "pid": 0,
+      "use": "PAT",
+      "packets": 23,
+      "bitrate": 16272
+    },
+    {
+      "pid": 17,
+      "use": "SDT/BAT",
+      "packets": 5,
+      "bitrate": 2959
+    },
+    {
+      "pid": 4096,
+      "use": "PMT of program 1",
+      "packets": 23,
+      "bitrate": 16272
+    },
+    {
+      "pid": 8191,
+      "use": "null packets",
+      "packets": 20,
+      "bitrate": 14793
+    }
+  ]
+}

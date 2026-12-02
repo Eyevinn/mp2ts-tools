@@ -1,0 +1,11 @@
+stdin: 687 packets of 188 bytes, 2.033 s, 500 kbit/s, 2.9% null packets
+
+program 1 "Service01" (FFmpeg): PMT PID 4096, PCR PID 256, PCR every 28.6 ms (at most 36.1)
+  PID 256  video  mpeg2video  388 kbit/s  176x144 Main@Main 4:2:0 8 bit, 25 fps progressive, DAR 11:9, GOP 480 ms, 1 closed-gop + 4 open-gop
+  PID 257  audio  mpeg-audio  61 kbit/s   48 kHz mono, MPEG-1 Layer 2, 64 kbit/s coded, 15 frames/PES
+
+other PIDs
+  PID 0     PAT               16 kbit/s  23 packets
+  PID 17    SDT/BAT           3 kbit/s   5 packets
+  PID 4096  PMT of program 1  16 kbit/s  23 packets
+  PID 8191  null packets      15 kbit/s  20 packets

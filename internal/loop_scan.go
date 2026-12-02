@@ -951,33 +951,36 @@ const maxFieldPairGap = ticksPerSec / 24
 func (s *scanner) pairFields() {
 	pics := s.idx.pictures
 	codec := s.idx.videoCodec
-	pairs := func(first, second *videoPicture) bool {
-		a, b := &first.info, &second.info
-		if a.field == b.field || second.pts <= first.pts || second.pts-first.pts > maxFieldPairGap ||
-			a.temporalRef != b.temporalRef {
-			return false
-		}
-		switch codec {
-		case CODEC_AVC:
-			return b.accessPoint != apClosedGOP &&
-				(a.numbering == nil || b.numbering == nil || a.numbering.frameNum == b.numbering.frameNum)
-		case CODEC_MPEG2V:
-			return !b.parameterSets
-		}
-		return true
-	}
 	open := -1
 	for i := range pics {
 		switch {
 		case !pics[i].info.isField():
 			open = -1
-		case open >= 0 && pairs(&pics[open], &pics[i]):
+		case open >= 0 && fieldsPair(codec, &pics[open], &pics[i]):
 			pics[i].info.secondField = true
 			open = -1
 		default:
 			open = i
 		}
 	}
+}
+
+// fieldsPair reports whether second, a field picture, is the other field of
+// the frame of first, an unpaired field before it in decode order.
+func fieldsPair(codec Codec, first, second *videoPicture) bool {
+	a, b := &first.info, &second.info
+	if a.field == b.field || second.pts <= first.pts || second.pts-first.pts > maxFieldPairGap ||
+		a.temporalRef != b.temporalRef {
+		return false
+	}
+	switch codec {
+	case CODEC_AVC:
+		return b.accessPoint != apClosedGOP &&
+			(a.numbering == nil || b.numbering == nil || a.numbering.frameNum == b.numbering.frameNum)
+	case CODEC_MPEG2V:
+		return !b.parameterSets
+	}
+	return true
 }
 
 // promoteMPEG2ClosedGOPs makes an open-GOP MPEG-2 I picture that no B picture

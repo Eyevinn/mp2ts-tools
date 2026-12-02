@@ -1,0 +1,83 @@
+{
+  "transport": {
+    "packetSize": 188,
+    "packets": 400,
+    "transportStreamId": 1,
+    "durationMs": 190.005,
+    "bitrate": 3000000,
+    "nullPercent": 5.75
+  },
+  "programs": [
+    {
+      "program": 1,
+      "pmtPid": 4096,
+      "pmtVersion": 26,
+      "pcrPid": 512,
+      "pcr": {
+        "count": 20,
+        "intervalMs": {
+          "min": 9.525,
+          "avg": 10,
+          "max": 10.027
+        }
+      },
+      "streams": [
+        {
+          "pid": 512,
+          "streamType": 27,
+          "streamTypeName": "H.264/AVC video",
+          "kind": "video",
+          "codec": "avc",
+          "video": {
+            "width": 1280,
+            "height": 720,
+            "profile": "High",
+            "level": "3.2",
+            "chromaFormat": "4:2:0",
+            "bitDepth": 8,
+            "frameRate": "50",
+            "scan": "progressive",
+            "sampleAspectRatio": "1:1",
+            "displayAspectRatio": "16:9",
+            "pictures": 10,
+            "accessPoints": {
+              "closed-gop": 1
+            },
+            "randomAccessIndicators": 1
+          },
+          "packets": 371,
+          "bitrate": 2786280,
+          "pes": 10,
+          "firstPts": 5491800,
+          "lastPts": 5508000,
+          "durationMs": 180,
+          "dtsMinusPcrMs": {
+            "min": 599.501,
+            "avg": 599.717,
+            "max": 599.949
+          }
+        }
+      ]
+    }
+  ],
+  "otherPids": [
+    {
+      "pid": 0,
+      "use": "PAT",
+      "packets": 3,
+      "bitrate": 15831
+    },
+    {
+      "pid": 4096,
+      "use": "PMT of program 1",
+      "packets": 3,
+      "bitrate": 15831
+    },
+    {
+      "pid": 8191,
+      "use": "null packets",
+      "packets": 23,
+      "bitrate": 182058
+    }
+  ]
+}

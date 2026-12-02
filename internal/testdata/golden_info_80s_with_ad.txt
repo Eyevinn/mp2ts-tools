@@ -1,0 +1,18 @@
+stdin: 12929 packets of 188 bytes, 79.000 s, 243 kbit/s, 0.0% null packets
+
+program 1 "Service01" (FFmpeg): PMT PID 4096, PCR PID 256, PCR every 1000.0 ms (at most 1000.0)
+  PID 256   video  avc      176 kbit/s  640x360 High@3.0 4:2:0 8 bit, 30 fps progressive, GOP 1000 ms, 80 closed-gop
+  PID 257   audio  aac      53 kbit/s   48 kHz stereo, AAC LC, 21 frames/PES, und
+  PID 1001  cue    scte-35              1 section
+
+other PIDs
+  PID 0     PAT               6 kbit/s  334 packets
+  PID 17    SDT/BAT           1 kbit/s  62 packets
+  PID 4096  PMT of program 1  6 kbit/s  334 packets
+
+SCTE 35
+  PID 1001 packet 3: splice_insert event 255 out at PTS 1032000 for 20.000 s
+
+warnings
+  PID 257: PES start to arrive up to 474 ms after their decoding time by the PCR
+  166 continuity errors
