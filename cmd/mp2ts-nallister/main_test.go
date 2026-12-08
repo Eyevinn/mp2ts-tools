@@ -2,9 +2,14 @@ package main
 
 import (
 	"bytes"
+	"net/netip"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/Eyevinn/mp2ts-tools/internal/pcap/pcaptest"
 	"github.com/stretchr/testify/require"
 )
 
@@ -48,4 +53,26 @@ func TestRunErrors(t *testing.T) {
 	require.Error(t, run([]string{"mp2ts-nallister", "no-such-file.ts"}, &stdout, &stderr))
 	require.Error(t, run([]string{"mp2ts-nallister", "-no-such-flag", testStream}, &stdout, &stderr))
 	require.ErrorContains(t, run([]string{"mp2ts-nallister", "main.go"}, &stdout, &stderr), "no TS sync found")
+}
+
+// captureFile writes a capture of the test stream, sent to 239.1.1.1:5000,
+// and returns its name.
+func captureFile(t *testing.T) string {
+	t.Helper()
+	data, err := os.ReadFile(testStream)
+	require.NoError(t, err)
+	frames := pcaptest.Stream(time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC), 2*time.Millisecond,
+		netip.MustParseAddrPort("10.0.0.1:4000"), netip.MustParseAddrPort("239.1.1.1:5000"), data)
+	path := filepath.Join(t.TempDir(), "capture.pcap")
+	require.NoError(t, os.WriteFile(path, pcaptest.Pcap(pcaptest.LinkEthernet, frames...), 0o644))
+	return path
+}
+
+// TestRunCapture lists a capture of the stream as the stream itself.
+func TestRunCapture(t *testing.T) {
+	var stdout, fromCapture, stderr bytes.Buffer
+	require.NoError(t, run([]string{"mp2ts-nallister", testStream}, &stdout, &stderr))
+	require.NoError(t, run([]string{"mp2ts-nallister", "-flow", "239.1.1.1", captureFile(t)}, &fromCapture, &stderr))
+	require.Empty(t, stderr.String())
+	require.Equal(t, stdout.String(), fromCapture.String())
 }

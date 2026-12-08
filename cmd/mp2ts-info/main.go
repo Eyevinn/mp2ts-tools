@@ -6,7 +6,6 @@ import (
 	"os"
 
 	"github.com/Eyevinn/mp2ts-tools/internal"
-	"github.com/Eyevinn/mp2ts-tools/internal/ts"
 )
 
 const description = `describes an MPEG-2 transport stream: its programs and services, the
@@ -36,16 +35,16 @@ func run(args []string, stdout, stderr io.Writer) error {
 	if opts.MaxDuration < 0 {
 		return fmt.Errorf("-duration must not be negative")
 	}
-	in, err := internal.OpenInput(input)
+	src, closeInput, err := cmd.Open(input)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = in.Close() }()
+	defer closeInput()
 
 	// An interrupt ends the reading, not the program: what was read is described.
 	ctx, stop := internal.InterruptContext()
 	defer stop()
-	rep, err := internal.AnalyzeInfo(ctx, ts.NewReader(in), opts)
+	rep, err := internal.AnalyzeInfo(ctx, src, opts)
 	if err != nil {
 		return err
 	}

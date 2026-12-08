@@ -7,6 +7,7 @@ import (
 	"os"
 
 	"github.com/Eyevinn/mp2ts-tools/internal"
+	"github.com/Eyevinn/mp2ts-tools/internal/ts"
 )
 
 const description = `filters out some chosen pids from the ts packet.
@@ -36,11 +37,11 @@ func run(args []string, stdout, stderr io.Writer) (err error) {
 	if err != nil {
 		return err
 	}
-	in, err := internal.OpenInput(input)
+	src, closeInput, err := cmd.Open(input)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = in.Close() }()
+	defer closeInput()
 
 	tsOut, text := stdout, stderr
 	if output != "-" {
@@ -58,7 +59,7 @@ func run(args []string, stdout, stderr io.Writer) (err error) {
 	buffered := bufio.NewWriter(tsOut)
 	ctx, stop := internal.InterruptContext()
 	defer stop()
-	if err := internal.FilterPids(ctx, text, buffered, in, pids, indent); err != nil {
+	if err := internal.FilterPids(ctx, text, buffered, ts.NewPacketReader(src), pids, indent); err != nil {
 		return err
 	}
 	return buffered.Flush()

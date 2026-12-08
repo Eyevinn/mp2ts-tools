@@ -67,6 +67,9 @@ type pcrTrack struct {
 	// pending are the PES of the program that started since the last PCR.
 	// The time of their first packet is known at the next one.
 	pending []pesArrival
+	// arrival compares the PCRs with their arrival times, for a source that
+	// has them.
+	arrival *arrivalFit
 }
 
 // timePending measures how long before its decoding time each pending PES
@@ -192,6 +195,12 @@ func (s *pidStats) addPCR(c *pidCounter, p *ts.Packet, pcr int64) {
 	case t.count > 0:
 		t.discontinuities++
 	}
+	if !p.Arrival.IsZero() {
+		if t.arrival == nil {
+			t.arrival = &arrivalFit{}
+		}
+		t.arrival.add(p.Arrival, step, follows)
+	}
 	t.pending = t.pending[:0]
 	t.count++
 	t.last, t.lastPacket = pcr, p.Index
@@ -242,5 +251,9 @@ func (s *pidStats) pcrInfo(pid int) *PCRInfo {
 	if c == nil || c.pcr == nil {
 		return nil
 	}
-	return &PCRInfo{Count: c.pcr.count, IntervalMs: c.pcr.intervals.rangeMs(), Discontinuities: c.pcr.discontinuities}
+	info := &PCRInfo{Count: c.pcr.count, IntervalMs: c.pcr.intervals.rangeMs(), Discontinuities: c.pcr.discontinuities}
+	if c.pcr.arrival != nil {
+		info.Arrival = c.pcr.arrival.info()
+	}
+	return info
 }

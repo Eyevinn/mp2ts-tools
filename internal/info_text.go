@@ -222,6 +222,38 @@ func (p *printer) table(rows func(row func(cells ...string))) {
 	}
 }
 
+// writeText writes the lines of the capture: the flow that was read, and the
+// other flows.
+func (c *CaptureInfo) writeText(out *printer) {
+	arrival := ""
+	if c.InterArrivalMs != nil {
+		arrival = fmt.Sprintf("one every %.2f ms (at most %.2f)", c.InterArrivalMs.Avg, c.InterArrivalMs.Max)
+	}
+	rtp := ""
+	if c.RTP != nil {
+		rtp = fmt.Sprintf("RTP payload type %d, %s lost", c.RTP.PayloadType, count(c.RTP.LostDatagrams, "datagram"))
+	}
+	out.printf("  %s capture of %s to %s from %s: %s\n", c.Format, c.Source, c.Destination,
+		c.FirstArrival.Format("2006-01-02 15:04:05.000 UTC"),
+		join(", ", count(c.Datagrams, "datagram")+" in "+secondsText(c.DurationMs), bitrateText(c.Bitrate), arrival, rtp))
+	if len(c.OtherFlows) == 0 {
+		return
+	}
+	out.printf("  other UDP flows in the capture\n")
+	out.table(func(row func(...string)) {
+		for _, f := range c.OtherFlows {
+			carries := ""
+			switch {
+			case f.RTP:
+				carries = "TS in RTP"
+			case f.TS:
+				carries = "TS"
+			}
+			row("  "+f.Source, "to "+f.Destination, count(f.Datagrams, "datagram"), carries)
+		}
+	})
+}
+
 // WriteText writes the report as a summary to read: a line for the transport
 // stream, one for each program and stream, and the SCTE 35 messages and
 // warnings.
@@ -242,6 +274,9 @@ func (r *InfoReport) WriteText(w io.Writer) error {
 	}
 	out.printf("%s: %s\n", input, join(", ", head, duration, bitrateText(tr.Bitrate),
 		fmt.Sprintf("%.1f%% null packets", tr.NullPercent)))
+	if r.Capture != nil {
+		r.Capture.writeText(out)
+	}
 
 	for i := range r.Programs {
 		p := &r.Programs[i]
@@ -255,6 +290,13 @@ func (r *InfoReport) WriteText(w io.Writer) error {
 		pcr := ""
 		if p.PCR != nil && p.PCR.IntervalMs != nil {
 			pcr = fmt.Sprintf(", PCR every %.1f ms (at most %.1f)", p.PCR.IntervalMs.Avg, p.PCR.IntervalMs.Max)
+		}
+		if p.PCR != nil && p.PCR.Arrival != nil {
+			a := p.PCR.Arrival
+			pcr += fmt.Sprintf(", arriving up to %.2f ms early and %.2f ms late", a.MaxEarlyMs, a.MaxLateMs)
+			if a.ClockOffsetPPM != nil {
+				pcr += fmt.Sprintf(", clock %+.1f ppm", *a.ClockOffsetPPM)
+			}
 		}
 		out.printf("\nprogram %d%s: PMT PID %d, PCR PID %d%s\n", p.Number, service, p.PMTPID, p.PCRPID, pcr)
 		out.table(func(row func(...string)) {

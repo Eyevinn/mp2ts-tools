@@ -7,7 +7,6 @@ import (
 	"os"
 
 	"github.com/Eyevinn/mp2ts-tools/internal"
-	"github.com/Eyevinn/mp2ts-tools/internal/ts"
 )
 
 const description = `extracts an elementary stream from an MPEG-2 transport stream: the payloads
@@ -37,11 +36,11 @@ func run(args []string, stdout, stderr io.Writer) (err error) {
 	if output == "" {
 		return fmt.Errorf("output file path is required (use -output)")
 	}
-	in, err := internal.OpenInput(input)
+	src, closeInput, err := cmd.Open(input)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = in.Close() }()
+	defer closeInput()
 
 	es, info := stdout, stderr
 	if output != "-" {
@@ -59,7 +58,7 @@ func run(args []string, stdout, stderr io.Writer) (err error) {
 	buffered := bufio.NewWriter(es)
 	ctx, stop := internal.InterruptContext()
 	defer stop()
-	if err := internal.ExtractES(ctx, ts.NewReader(in), buffered, internal.NewRecordWriter(info, false, false), opts); err != nil {
+	if err := internal.ExtractES(ctx, src, buffered, internal.NewRecordWriter(info, false, false), opts); err != nil {
 		return err
 	}
 	return buffered.Flush()

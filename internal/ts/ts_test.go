@@ -679,3 +679,80 @@ func TestDemuxFiles(t *testing.T) {
 		})
 	}
 }
+
+// TestReaderOffset checks where in the input the reader says it is.
+func TestReaderOffset(t *testing.T) {
+	plain := join(stream(8))
+	offsets := func(data []byte) []int64 {
+		r := NewReader(bytes.NewReader(data))
+		require.Zero(t, r.Offset())
+		var got []int64
+		for {
+			if _, err := r.Next(); err != nil {
+				require.Equal(t, int64(len(data)), r.Offset(), "all of the input is used at its end")
+				return got
+			}
+			got = append(got, r.Offset())
+		}
+	}
+	require.Equal(t, []int64{188, 376, 564, 752, 940, 1128, 1316, 1504}, offsets(plain))
+	// Bytes that are passed over count.
+	garbage := bytes.Repeat([]byte{0x11}, 100)
+	require.Equal(t, []int64{288, 476, 664, 852, 1040, 1228, 1416, 1604}, offsets(append(garbage, plain...)))
+	inside := append(append(append([]byte(nil), plain[:6*188]...), garbage...), plain[6*188:]...)
+	require.Equal(t, []int64{188, 376, 564, 752, 940, 1128, 1416, 1604}, offsets(inside))
+	require.Equal(t, []int64{188, 376, 564, 752, 940, 1128, 1316}, offsets(plain[:len(plain)-50]))
+}
+
+// failingSource gives some packets and then an error.
+type failingSource struct {
+	packets [][]byte
+	err     error
+}
+
+func (s *failingSource) Next() (*Packet, error) {
+	if len(s.packets) == 0 {
+		return nil, s.err
+	}
+	p := &Packet{Data: s.packets[0]}
+	s.packets = s.packets[1:]
+	return p, nil
+}
+
+func TestPacketReader(t *testing.T) {
+	packets := stream(20)
+	plain := join(packets)
+	var m2ts []byte
+	for _, p := range packets {
+		m2ts = append(append(m2ts, 0, 0, 0, 0), p...)
+	}
+	// The bytes of the packets come without what was between them, to
+	// readers with room for many packets, for one, and for less than one.
+	got, err := io.ReadAll(NewPacketReader(NewReader(bytes.NewReader(m2ts))))
+	require.NoError(t, err)
+	require.Equal(t, plain, got)
+	got, err = io.ReadAll(oneByteReader{NewPacketReader(NewReader(bytes.NewReader(plain)))})
+	require.NoError(t, err)
+	require.Equal(t, plain, got)
+	r := NewPacketReader(NewReader(bytes.NewReader(plain)))
+	got = got[:0]
+	for buf := make([]byte, 300); ; {
+		n, err := r.Read(buf)
+		got = append(got, buf[:n]...)
+		if err != nil {
+			require.Equal(t, io.EOF, err)
+			break
+		}
+		require.Positive(t, n)
+	}
+	require.Equal(t, plain, got)
+	n, err := r.Read(nil)
+	require.Zero(t, n)
+	require.NoError(t, err)
+
+	// An error of the source comes after the packets before it.
+	r = NewPacketReader(&failingSource{packets: packets[:2], err: io.ErrUnexpectedEOF})
+	got, err = io.ReadAll(r)
+	require.ErrorIs(t, err, io.ErrUnexpectedEOF)
+	require.Equal(t, plain[:2*188], got)
+}

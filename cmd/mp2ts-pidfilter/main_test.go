@@ -2,10 +2,13 @@ package main
 
 import (
 	"bytes"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
+	"github.com/Eyevinn/mp2ts-tools/internal/pcap/pcaptest"
 	"github.com/stretchr/testify/require"
 )
 
@@ -47,4 +50,35 @@ func TestRunErrors(t *testing.T) {
 		"not a PID")
 	require.Error(t, run([]string{"mp2ts-pidfilter", "-output", "-", "no-such-file.ts"}, &stdout, &stderr))
 	require.NoError(t, run([]string{"mp2ts-pidfilter", "-version"}, &stdout, &stderr))
+}
+
+// captureFile writes a capture of the test stream, sent to 239.1.1.1:5000,
+// and returns its name.
+func captureFile(t *testing.T) string {
+	t.Helper()
+	data, err := os.ReadFile(testStream)
+	require.NoError(t, err)
+	frames := pcaptest.Stream(time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC), 2*time.Millisecond,
+		netip.MustParseAddrPort("10.0.0.1:4000"), netip.MustParseAddrPort("239.1.1.1:5000"), data)
+	path := filepath.Join(t.TempDir(), "capture.pcap")
+	require.NoError(t, os.WriteFile(path, pcaptest.Pcap(pcaptest.LinkEthernet, frames...), 0o644))
+	return path
+}
+
+// TestRunCapture filters a capture of the stream as the stream itself.
+func TestRunCapture(t *testing.T) {
+	dir := t.TempDir()
+	var stdout, fromCapture, stderr bytes.Buffer
+	require.NoError(t, run([]string{"mp2ts-pidfilter", "-drop", "257", "-output", filepath.Join(dir, "a.ts"), testStream},
+		&stdout, &stderr))
+	require.NoError(t, run([]string{"mp2ts-pidfilter", "-drop", "257", "-output", filepath.Join(dir, "b.ts"), captureFile(t)},
+		&fromCapture, &stderr))
+	require.Empty(t, stderr.String())
+	require.Equal(t, stdout.String(), fromCapture.String())
+	a, err := os.ReadFile(filepath.Join(dir, "a.ts"))
+	require.NoError(t, err)
+	b, err := os.ReadFile(filepath.Join(dir, "b.ts"))
+	require.NoError(t, err)
+	require.NotEmpty(t, a)
+	require.Equal(t, a, b)
 }

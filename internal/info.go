@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Eyevinn/mp2ts-tools/internal/pcap"
 	"github.com/Eyevinn/mp2ts-tools/internal/ts"
 )
 
@@ -21,7 +22,9 @@ type InfoOptions struct {
 
 // InfoReport is what mp2ts-info found in a transport stream.
 type InfoReport struct {
-	Input     string        `json:"input,omitzero"`
+	Input string `json:"input,omitzero"`
+	// Capture is set when the input is a capture file.
+	Capture   *CaptureInfo  `json:"capture,omitzero"`
 	Transport TransportInfo `json:"transport"`
 	Programs  []ProgramInfo `json:"programs"`
 	// OtherPIDs are the PIDs with packets that are not streams of a program:
@@ -76,6 +79,8 @@ type PCRInfo struct {
 	// Discontinuities counts the PCRs that do not follow the one before: a
 	// step back, or one of more than a second.
 	Discontinuities int `json:"discontinuities,omitzero"`
+	// Arrival is set when the input has the times its packets arrived.
+	Arrival *PCRArrivalInfo `json:"arrival,omitzero"`
 }
 
 // Range is the least, the mean and the greatest of a measured value.
@@ -168,7 +173,7 @@ func AnalyzeInfo(ctx context.Context, src ts.Source, opts InfoOptions) (*InfoRep
 	}
 	rep := a.report()
 	rep.Transport.Partial = interrupted || a.pids.limitReached
-	if r, ok := src.(*ts.Reader); ok {
+	if r, ok := src.(interface{ Stats() ts.ReaderStats }); ok {
 		stats := r.Stats()
 		rep.Transport.PacketSize = stats.PacketSize
 		rep.Transport.SkippedBytes = stats.SkippedBytes
@@ -176,6 +181,11 @@ func AnalyzeInfo(ctx context.Context, src ts.Source, opts InfoOptions) (*InfoRep
 	}
 	if rep.Transport.Packets == 0 {
 		return nil, fmt.Errorf("no TS packets found")
+	}
+	if c, ok := src.(interface{ Capture() pcap.Stats }); ok {
+		var warnings []string
+		rep.Capture, warnings = captureInfo(c.Capture())
+		rep.Warnings = append(rep.Warnings, warnings...)
 	}
 	return rep, nil
 }
