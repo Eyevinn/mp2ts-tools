@@ -3,9 +3,14 @@ package main
 import (
 	"bytes"
 	"encoding/json/v2"
+	"net/netip"
+	"os"
+	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/Eyevinn/mp2ts-tools/internal"
+	"github.com/Eyevinn/mp2ts-tools/internal/pcap/pcaptest"
 	"github.com/stretchr/testify/require"
 )
 
@@ -53,4 +58,44 @@ func TestRunErrors(t *testing.T) {
 	require.ErrorContains(t, run([]string{"mp2ts-info", "-duration", "-1s", testStream}, &stdout, &stderr), "negative")
 	require.ErrorContains(t, run([]string{"mp2ts-info", "main.go"}, &stdout, &stderr), "no TS packets found")
 	require.NoError(t, run([]string{"mp2ts-info", "-h"}, &stdout, &stderr))
+}
+
+// captureFile writes a capture of the test stream, sent to 239.1.1.1:5000,
+// and returns its name.
+func captureFile(t *testing.T) string {
+	t.Helper()
+	data, err := os.ReadFile(testStream)
+	require.NoError(t, err)
+	frames := pcaptest.Stream(time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC), 2*time.Millisecond,
+		netip.MustParseAddrPort("10.0.0.1:4000"), netip.MustParseAddrPort("239.1.1.1:5000"), data)
+	path := filepath.Join(t.TempDir(), "capture.pcap")
+	require.NoError(t, os.WriteFile(path, pcaptest.Pcap(pcaptest.LinkEthernet, frames...), 0o644))
+	return path
+}
+
+func TestRunCapture(t *testing.T) {
+	capture := captureFile(t)
+	var stdout, stderr bytes.Buffer
+	require.NoError(t, run([]string{"mp2ts-info", capture}, &stdout, &stderr))
+	require.Empty(t, stderr.String())
+	var rep internal.InfoReport
+	require.NoError(t, json.Unmarshal(stdout.Bytes(), &rep))
+	require.Equal(t, int64(12929), rep.Transport.Packets)
+	require.Equal(t, "pcap", rep.Capture.Format)
+	require.Equal(t, "239.1.1.1:5000", rep.Capture.Destination)
+	require.Equal(t, int64(1847), rep.Capture.Datagrams)
+	require.InDelta(t, 2, rep.Capture.InterArrivalMs.Avg, 0.001)
+	require.NotNil(t, rep.Programs[0].PCR.Arrival)
+
+	stdout.Reset()
+	require.NoError(t, run([]string{"mp2ts-info", "-text", "-flow", ":5000", capture}, &stdout, &stderr))
+	require.Contains(t, stdout.String(), "pcap capture of 10.0.0.1:4000 to 239.1.1.1:5000 from 2026-03-01 12:00:00.000 UTC: "+
+		"1847 datagrams in 3.692 s")
+	require.Contains(t, stdout.String(), "arriving up to ")
+
+	require.ErrorContains(t, run([]string{"mp2ts-info", "-flow", "5001", capture}, &stdout, &stderr),
+		"none of its 1 flows is sent to port 5001")
+	require.ErrorContains(t, run([]string{"mp2ts-info", "-flow", "5000", testStream}, &stdout, &stderr),
+		"-flow is for a capture file")
+	require.ErrorContains(t, run([]string{"mp2ts-info", "-flow", "there", capture}, &stdout, &stderr), "-flow: ")
 }

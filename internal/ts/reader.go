@@ -50,6 +50,7 @@ type Reader struct {
 	r          io.Reader
 	buf        []byte
 	start, end int   // buf[start:end] is read and not yet used
+	offset     int64 // of buf[start] in the input
 	err        error // from r, once it has given all it has
 	stride     int   // 0 until the first sync
 	idle       int   // reads in a row that gave nothing
@@ -69,6 +70,16 @@ func (r *Reader) Stats() ReaderStats {
 	return s
 }
 
+// Offset returns how many bytes of the input are used: after Next, where the
+// packet after the returned one is to start.
+func (r *Reader) Offset() int64 { return r.offset }
+
+// advance uses n of the bytes that are read.
+func (r *Reader) advance(n int) {
+	r.start += n
+	r.offset += int64(n)
+}
+
 // Next returns the next packet, or io.EOF when the input has no more.
 func (r *Reader) Next() (*Packet, error) {
 	for {
@@ -79,7 +90,7 @@ func (r *Reader) Next() (*Packet, error) {
 		}
 		if !r.fill(r.stride) && r.end-r.start < PacketSize {
 			r.stats.SkippedBytes += int64(r.end - r.start)
-			r.start = r.end
+			r.advance(r.end - r.start)
 			return nil, r.endError()
 		}
 		if r.buf[r.start] != SyncByte {
@@ -91,7 +102,7 @@ func (r *Reader) Next() (*Packet, error) {
 		}
 		r.pkt = Packet{Data: r.buf[r.start : r.start+PacketSize], Index: r.stats.Packets}
 		r.stats.Packets++
-		r.start = min(r.start+r.stride, r.end)
+		r.advance(min(r.stride, r.end-r.start))
 		return &r.pkt, nil
 	}
 }
@@ -144,13 +155,13 @@ func (r *Reader) sync() error {
 			if !first || searched > 0 || off != stride-PacketSize {
 				r.stats.SkippedBytes += int64(off)
 			}
-			r.start += off
+			r.advance(off)
 			r.stride = stride
 			return nil
 		}
 		if atEnd {
 			r.stats.SkippedBytes += int64(len(b))
-			r.start = r.end
+			r.advance(len(b))
 			if first && r.err == io.EOF {
 				return ErrNoSync
 			}
@@ -159,7 +170,7 @@ func (r *Reader) sync() error {
 		// Every position that has a whole window after it has been tried.
 		tried := len(b) - window + 1
 		r.stats.SkippedBytes += int64(tried)
-		r.start += tried
+		r.advance(tried)
 		if searched += tried; first && searched > maxSyncSearch {
 			return ErrNoSync
 		}
@@ -196,4 +207,44 @@ func syncAt(b []byte, off, stride int, atEnd bool) bool {
 		}
 	}
 	return true
+}
+
+// packetReader gives the packets of a Source as a stream of bytes.
+type packetReader struct {
+	src  Source
+	rest []byte
+	err  error
+}
+
+// NewPacketReader returns a reader of the packets of src, one after the
+// other with nothing between them, for code that reads TS as bytes.
+func NewPacketReader(src Source) io.Reader { return &packetReader{src: src} }
+
+func (r *packetReader) Read(b []byte) (int, error) {
+	n := 0
+	for n < len(b) {
+		if len(r.rest) == 0 {
+			if r.err != nil {
+				break
+			}
+			p, err := r.src.Next()
+			if err != nil {
+				r.err = err
+				break
+			}
+			// The packet is valid until the next one is read: it is given
+			// at once when there is room, and kept as a copy when not.
+			if len(b)-n >= len(p.Data) {
+				n += copy(b[n:], p.Data)
+				continue
+			}
+			r.rest = append(r.rest[:0], p.Data...)
+		}
+		m := copy(b[n:], r.rest)
+		n, r.rest = n+m, r.rest[m:]
+	}
+	if n == 0 && len(b) > 0 {
+		return 0, r.err
+	}
+	return n, nil
 }

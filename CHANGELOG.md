@@ -35,6 +35,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- mp2ts-info, mp2ts-nallister, mp2ts-pslister, mp2ts-extract and mp2ts-pidfilter read pcap and pcapng
+  captures of TS sent over UDP or RTP, and `-flow` chooses the UDP flow
+- mp2ts-info describes a capture: its flows, RTP loss, the time between datagrams, and the PCR
+  jitter and clock offset by the capture times
 - mp2ts-info `-text` writes a summary to read, and `-duration` limits how much of the stream is read
 - mp2ts-info tells private streams by their descriptors (teletext, DVB subtitles, SMPTE ST 2038,
   AC-3 and others), and reads 192- and 204-byte packets

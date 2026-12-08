@@ -1,0 +1,17 @@
+capture.pcapng: 652 packets of 188 bytes, 1.000 s, 647 kbit/s, 0.0% null packets
+  pcapng capture of 10.0.0.1:4000 to 239.1.1.1:5000 from 2026-03-01 12:00:00.000 UTC: 94 datagrams in 0.990 s, 980 kbit/s, one every 10.64 ms (at most 21.06), RTP payload type 33, 1 datagram lost
+  other UDP flows in the capture
+    10.0.0.1:4000  to 239.1.1.2:5004  20 datagrams  TS
+
+program 1 "ts-info" (Eyevinn Technology): PMT PID 4096, PCR PID 256, PCR every 90.9 ms (at most 166.7), arriving up to 192.60 ms early and 249.19 ms late
+  PID 256  video  avc  529 kbit/s  1280x720 High@3.1 4:2:0 8 bit, 24 fps progressive, DAR 16:9, GOP 1000 ms, 2 closed-gop, 1 continuity error
+  PID 257  audio  aac  93 kbit/s   44.1 kHz stereo, AAC LC, 8 frames/PES, und
+
+other PIDs
+  PID 0     PAT               11 kbit/s  8 packets
+  PID 17    SDT/BAT           3 kbit/s   3 packets
+  PID 4096  PMT of program 1  11 kbit/s  8 packets
+
+warnings
+  3 continuity errors
+  1 datagram missing by the RTP sequence numbers

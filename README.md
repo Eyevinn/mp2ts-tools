@@ -12,6 +12,23 @@ data from MPEG-2 TS streams.
 
 ## Tools
 
+### Input: transport streams and captures
+
+`mp2ts-info`, `mp2ts-nallister`, `mp2ts-pslister`, `mp2ts-extract` and `mp2ts-pidfilter` read a
+transport stream from a file or from stdin (`-`). They also read a network capture of a stream sent
+over UDP, with or without RTP, as tcpdump and Wireshark write it: a pcap or pcapng file, which is
+told by how it starts. No capture library is needed, and a capture can be piped in:
+
+```sh
+tcpdump -i eth0 -U -w - udp port 5000 | mp2ts-info -text -duration 10s -
+```
+
+A capture may hold several UDP flows. The first one that carries TS is read, and `-flow` chooses
+another by where it is sent: `-flow 239.1.1.1:5000`, `-flow 239.1.1.1` or `-flow 5000`.
+`mp2ts-info` lists the flows of a capture. Ethernet (with VLAN tags), Linux cooked, loopback and
+raw IP captures are read, with IPv4 and IPv6. Datagrams that were sent as IP fragments are not put
+together.
+
 ### mp2ts-info
 
 `mp2ts-info` describes a transport stream from a file or stdin. It reads all of the input, or as
@@ -31,6 +48,13 @@ much as `-duration` says, and writes one JSON document, or a summary as text wit
 - the other PIDs that carry packets, with what they are, and the SCTE 35 messages with their
   splice time including `pts_adjustment`
 - warnings, as for PIDs that no table lists and PES that arrive after their decoding time
+- for a capture: the flow that was read and the other flows, and by the capture times the bitrate
+  and the time between datagrams; RTP payload type and the datagrams lost by the sequence numbers;
+  and for each PCR how early and how late its packets arrive against a steady clock, and how much
+  the PCR clock differs from the clock of the capture (for 10 s or more of PCRs)
+
+A packet arrives with its datagram, so the time that a sender waits for a datagram to fill, up to
+six packets with seven in a datagram, is part of how early and late the PCRs arrive.
 
 Private streams are told apart by their descriptors: AC-3, E-AC-3, AC-4, DTS, teletext, DVB
 subtitles, SMPTE ST 2038 and others.
@@ -40,6 +64,7 @@ subtitles, SMPTE ST 2038 and others.
 - `-duration D` - Describe this much of the stream, as `10s`; an interrupt (Ctrl-C) also ends
   the reading and describes what was read
 - `-scte35=false` - Leave out the list of SCTE 35 messages
+- `-flow 239.1.1.1:5000` - For a capture, the UDP flow to read
 - `-indent=false` - Write the JSON on one line
 
 **Example:**

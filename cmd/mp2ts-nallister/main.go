@@ -6,7 +6,6 @@ import (
 	"os"
 
 	"github.com/Eyevinn/mp2ts-tools/internal"
-	"github.com/Eyevinn/mp2ts-tools/internal/ts"
 )
 
 const description = `lists the pictures of the video streams of an MPEG-2 transport stream.
@@ -48,14 +47,14 @@ func run(args []string, stdout, stderr io.Writer) error {
 	if opts.PIDs, err = internal.ParsePIDs(pids); err != nil {
 		return err
 	}
-	in, err := internal.OpenInput(input)
+	src, closeInput, err := cmd.Open(input)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = in.Close() }()
+	defer closeInput()
 	ctx, stop := internal.InterruptContext()
 	defer stop()
-	return internal.ListVideo(ctx, ts.NewReader(in), internal.NewRecordWriter(stdout, indent, text), opts)
+	return internal.ListVideo(ctx, src, internal.NewRecordWriter(stdout, indent, text), opts)
 }
 
 func main() {

@@ -47,11 +47,25 @@ tool is built from the handlers of what it reads. `Run` reads ahead until it has
 that the packets before them are handled too. All the analysis tools use this layer; the mp2ts-loop
 engine still has its own packet helpers (`loop_packet.go`).
 
+### internal/pcap — Capture files
+
+`internal/pcap` reads pcap and pcapng files with no capture library (`file.go`), finds the UDP
+datagrams in them (`udp.go`: Ethernet with VLAN tags, Linux cooked, loopback, raw IP; IPv4 and
+IPv6), and gives the TS of one UDP flow as a `ts.Source` (`source.go`), with RTP headers left out
+and `Packet.Arrival` set to the capture time of the datagram that holds the packet's last byte. The
+payloads of the flow go through a `ts.Reader`, so datagrams need not hold whole TS packets. A
+`Filter` chooses the flow by its destination; `Source.Capture()` gives the flows, RTP sequence
+faults and inter-arrival times. `pcaptest` builds capture files for tests. `Command.Open`
+(`cli.go`) tells a capture from a transport stream by its first bytes and has the `-flow` flag, so
+every tool that opens its input with it reads captures. mp2ts-loop and mp2ts-timeshift do not.
+
 **Entry points, each a `ts.Demuxer` with the handlers of one tool:**
 - `AnalyzeInfo()` (`info.go`) — mp2ts-info: the handlers `tableInfo`, `pidStats` (`info_pids.go`:
   packets, continuity, PCR, bitrates, PES arrival times), `esStats` (`info_es.go`, with video
   parameters in `info_video.go` and audio headers in `info_audio.go`) and `cueList`
   (`info_scte35.go`). It returns an `InfoReport`, written as JSON or as text (`info_text.go`).
+  For a capture, `info_capture.go` adds the `capture` section and compares each PCR with its
+  arrival time (`arrivalFit`: a least-squares line, with the extremes found from convex hulls).
 - `ListVideo()` (`pictures.go`) — mp2ts-nallister and mp2ts-pslister, which differ in their
   `ListOptions`: `streamLister`, `videoLister` (pictures with NAL units, SEI and slice data;
   parameter sets through `paramSets` in `paramsets.go`, one tracker for H.264 and H.265) and
@@ -80,8 +94,9 @@ Tools: `mp2ts-info`, `mp2ts-nallister`, `mp2ts-pslister`, `mp2ts-extract`, `mp2t
 A tool's `main.go` has a `run(args, stdout, stderr)` that tests call, with `main()` around it. It
 makes an `internal.Command` with the tool's description and examples, adds its own flags (each tool
 has its own small options, there is no shared options struct), opens the input with
-`internal.OpenInput` ("-" is stdin), and calls the entry point of the tool with an
-`internal.InterruptContext`, so that an interrupt ends the reading and what was read is written.
+`Command.Open` ("-" is stdin; a transport stream or a capture file), and calls the entry point of
+the tool with an `internal.InterruptContext`, so that an interrupt ends the reading and what was
+read is written.
 
 `mp2ts-loop` and `mp2ts-timeshift` have their own `main.go` layout: `mp2ts-loop` with scan/loop
 dispatch and outputs (file/stdout/UDP), `mp2ts-timeshift` with its packet loop on gots.
@@ -92,7 +107,7 @@ Golden file tests compare output with files in `internal/testdata/`: `internal/i
 (mp2ts-info, `golden_info_*.json` and `.txt`), `internal/list_test.go` (mp2ts-nallister and
 mp2ts-pslister, `golden_nalus_*` and `golden_ps_*`) and `internal/loop_scan_test.go`
 (`mp2ts-loop -scan` reports, `golden_scan_*.json`). `internal/ts` has unit tests with packets built
-in `testutil_test.go`. The mp2ts-loop tests (`loop_test.go`, `loop_unit_test.go`) build synthetic
+in `testutil_test.go`, and `internal/pcap` with captures built by `pcaptest`. The mp2ts-loop tests (`loop_test.go`, `loop_unit_test.go`) build synthetic
 constant-rate streams with a small muxer in `loop_testutil_test.go`, which the mp2ts-info and listing
 tests use too. Each tool's `main_test.go` runs its `run()`.
 
