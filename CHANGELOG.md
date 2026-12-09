@@ -19,7 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - mp2ts-pidfilter `-drop` makes the packets of the dropped PIDs null packets (keeping their PCRs)
   and rewrites every PMT in place, so the output keeps the input's packets, bitrate and PCR timing.
   Its JSON lists streams as the other tools do, with a new packet count record
-- mp2ts-timeshift also shifts OPCR, and reads captures and `-version` as the other tools do
+- mp2ts-timeshift also shifts OPCR and the SCTE 35 cue times (by `pts_adjustment`), keeps the PTS
+  and DTS marker bits of the source, and reads captures and `-version` as the other tools do
 - Go 1.27 is required, and go-astits is no longer used; gots is used only for SCTE 35
 - mp2ts-loop has a new engine: a lap is the source's own packets, with only what a seam needs
   patched (continuity counters, PCR, timestamps, the first and last audio PES)
