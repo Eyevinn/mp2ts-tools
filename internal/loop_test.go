@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Comcast/gots/v2"
 	"github.com/Comcast/gots/v2/scte35"
+	"github.com/Eyevinn/mp2ts-tools/internal/ts"
 )
 
 // sourcePTS reads the source PTS a test audio frame carries.
@@ -638,7 +638,7 @@ func TestLoopSeparatePCRPID(t *testing.T) {
 			sec := p[tsPayloadOffset(p)+1:]
 			n := 3 + (int(sec[1]&0x0f)<<8 | int(sec[2]))
 			sec[8], sec[9] = sec[8]&0xe0|pcrPID>>8, pcrPID&0xff
-			copy(sec[n-4:], gots.ComputeCRC(sec[:n-4]))
+			binary.BigEndian.PutUint32(sec[n-4:], ts.CRC32(sec[:n-4]))
 		}
 	}
 	idx, err := scanData(t, source)

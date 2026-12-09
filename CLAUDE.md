@@ -57,7 +57,7 @@ payloads of the flow go through a `ts.Reader`, so datagrams need not hold whole 
 `Filter` chooses the flow by its destination; `Source.Capture()` gives the flows, RTP sequence
 faults and inter-arrival times. `pcaptest` builds capture files for tests. `Command.Open`
 (`cli.go`) tells a capture from a transport stream by its first bytes and has the `-flow` flag, so
-every tool that opens its input with it reads captures. mp2ts-loop and mp2ts-timeshift do not.
+every tool that opens its input with it reads captures. mp2ts-loop does not.
 
 **Entry points, each a `ts.Demuxer` with the handlers of one tool:**
 - `AnalyzeInfo()` (`info.go`) — mp2ts-info: the handlers `tableInfo`, `pidStats` (`info_pids.go`:
@@ -77,11 +77,18 @@ summary of mp2ts-nallister is the `VideoInfo` of mp2ts-info, so the tools agree.
 (`output.go`) writes all new JSON, and `Command` (`cli.go`) is the command line that the tools share.
 
 **Other entry points:**
-- `FilterPids()` (`pidfilter.go`) — mp2ts-pidfilter: drop PIDs from the PMT, with gots.
+- `FilterPids()` (`pidfilter.go`) — mp2ts-pidfilter, a `ts.Demuxer` handler: the packets of
+  dropped PIDs become null packets (or adaptation-field-only packets that keep a PCR), and PMT
+  sections are rewritten in the packets that carried them, held until the section is complete,
+  with null packets for what a shorter section no longer needs. Packet count and PCR positions
+  never change; the PMT PID's continuity counters keep the source's pattern.
+- `Timeshift()` (`timeshift.go`) — mp2ts-timeshift: PCR, OPCR, PTS and DTS moved in place with the
+  `loop_packet.go` helpers.
 - `PrepareLoop()` / `Loop.WriteLaps()` (`loop.go`) — The mp2ts-loop pipeline: scan the mapped input once into a `streamIndex` (`loop_scan.go`, with access points, picture numbering, field structure (field pictures, field order, pulldown), seam marking and audio frame headers in `loop_es.go`), choose the loop (`loop_plan.go`), build one lap from the window's own packets (`loop_segment.go`), and write laps with per-lap patching and audio and data PES moved across the seam with their pictures (`loop_lap.go`) to a writer or paced UDP (`loop_send.go`). Packet bytes are read and patched in place (`loop_packet.go`); no TS library is used there. MPEG-2 video is parsed from start codes (`mpeg2video.go`). SCTE-35 cues (`loop_scte35.go`, parsed with gots) are kept only if their whole break is inside the loop, and re-stamped per lap (`pts_adjustment`, event IDs, CRC_32). `cmd/mp2ts-loop/PLAN.md` has the design notes.
 
 **One TS library is still used, beside `internal/ts`:**
-- `gots/v2` — SCTE-35 section parsing (mp2ts-info, mp2ts-loop), mp2ts-pidfilter and mp2ts-timeshift.
+- `gots/v2` — SCTE-35 section parsing only (`scte35`, in mp2ts-info and mp2ts-loop). Use
+  `ts.CRC32` for section CRCs.
 
 **Timestamp handling (`const.go`):**
 - 90kHz timescale (`TimeScale = 90000`), 33-bit PTS wrap (`PtsWrap = 1 << 33`)
@@ -98,8 +105,7 @@ has its own small options, there is no shared options struct), opens the input w
 the tool with an `internal.InterruptContext`, so that an interrupt ends the reading and what was
 read is written.
 
-`mp2ts-loop` and `mp2ts-timeshift` have their own `main.go` layout: `mp2ts-loop` with scan/loop
-dispatch and outputs (file/stdout/UDP), `mp2ts-timeshift` with its packet loop on gots.
+`mp2ts-loop` has its own `main.go` layout, with scan/loop dispatch and outputs (file/stdout/UDP).
 
 ### Testing
 
