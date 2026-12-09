@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/Comcast/gots/v2"
+	"github.com/Eyevinn/mp2ts-tools/internal/ts"
 )
 
 // FieldParity describes whether a coded picture is a full frame or a single
@@ -261,7 +261,7 @@ func (c *psiCollector) complete() []byte {
 // correct CRC.
 func validSection(s []byte, tableID byte) bool {
 	return len(s) >= 12 && s[0] == tableID && s[1]&0x80 != 0 && s[5]&0x01 != 0 &&
-		bytes.Equal(gots.ComputeCRC(s[:len(s)-4]), s[len(s)-4:])
+		ts.CRC32(s) == 0
 }
 
 type pmtDescriptor struct {

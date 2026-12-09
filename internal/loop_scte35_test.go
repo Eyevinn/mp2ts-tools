@@ -2,12 +2,14 @@ package internal
 
 import (
 	"bytes"
+	"encoding/binary"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/Comcast/gots/v2"
 	"github.com/Comcast/gots/v2/scte35"
+	"github.com/Eyevinn/mp2ts-tools/internal/ts"
 )
 
 // mkSCTE35 encodes a splice_info_section with gots, with pts_adjustment 0.
@@ -20,7 +22,7 @@ func mkSCTE35(cmd scte35.SpliceCommand, descs ...scte35.SegmentationDescriptor) 
 	sec := append([]byte(nil), msg.UpdateData()...)
 	sec[4] &^= 0x01
 	copy(sec[5:9], []byte{0, 0, 0, 0})
-	copy(sec[len(sec)-4:], gots.ComputeCRC(sec[:len(sec)-4]))
+	binary.BigEndian.PutUint32(sec[len(sec)-4:], ts.CRC32(sec[:len(sec)-4]))
 	return sec
 }
 
@@ -206,7 +208,7 @@ func TestSCTE35PatcherWrap(t *testing.T) {
 	}
 	wantPTS := []int64{1_000_000 + 2*loopDur, (PtsWrap - 100_000 + 2*loopDur) % PtsWrap}
 	for k, s := range a.sections {
-		if !bytes.Equal(gots.ComputeCRC(s.Data[:len(s.Data)-4]), s.Data[len(s.Data)-4:]) {
+		if ts.CRC32(s.Data) != 0 {
 			t.Errorf("section %d: CRC_32 not updated", k)
 		}
 		msg, err := scte35.NewSCTE35(append([]byte{0}, s.Data...))
@@ -259,7 +261,7 @@ func injectSCTE35(t *testing.T, src string, pid, from int, cues [][]byte) string
 		copy(b[end:], entry)
 		secLen += len(entry)
 		b[o+1], b[o+2] = b[o+1]&0xf0|byte(secLen>>8), byte(secLen)
-		copy(b[end+len(entry):], gots.ComputeCRC(b[o:end+len(entry)]))
+		binary.BigEndian.PutUint32(b[end+len(entry):], ts.CRC32(b[o:end+len(entry)]))
 	}
 	i := from * PacketSize
 	for _, sec := range cues {

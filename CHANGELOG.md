@@ -16,7 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - mp2ts-nallister, mp2ts-pslister and mp2ts-extract list streams as `kind` and `codec` in lower
   case, as mp2ts-info does. mp2ts-nallister ends with the video summary of mp2ts-info, not `frameRate` and `GoPDuration`
 - mp2ts-nallister, mp2ts-pslister, mp2ts-info and mp2ts-extract read the pictures before the first PMT too
-- Go 1.27 is required, and go-astits is no longer used
+- mp2ts-pidfilter `-drop` makes the packets of the dropped PIDs null packets (keeping their PCRs)
+  and rewrites every PMT in place, so the output keeps the input's packets, bitrate and PCR timing.
+  Its JSON lists streams as the other tools do, with a new packet count record
+- mp2ts-timeshift also shifts OPCR, and reads captures and `-version` as the other tools do
+- Go 1.27 is required, and go-astits is no longer used; gots is used only for SCTE 35
 - mp2ts-loop has a new engine: a lap is the source's own packets, with only what a seam needs
   patched (continuity counters, PCR, timestamps, the first and last audio PES)
 - mp2ts-loop loops variable-rate streams with their source timing, and keeps the PCR within 40 ms
@@ -62,6 +66,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- mp2ts-pidfilter no longer fails with "No PMT was found", loses the packets between a PAT and its
+  PMT, or drops the packets before the first PAT
 - mp2ts-info lists private data streams by default, gives SCTE 35 splice times with `pts_adjustment`,
   and no longer prints the language as a line of text in its JSON
 - mp2ts-nallister and mp2ts-pslister no longer stop at an SEI message that cannot be read, list

@@ -19,24 +19,36 @@ func TestRun(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "filtered.ts")
 	require.NoError(t, run([]string{"mp2ts-pidfilter", "-indent=false", "-drop", "257, 1001", "-output", out, testStream},
 		&stdout, &stderr))
-	require.Equal(t, `{"pid":256,"codec":"AVC","type":"video"}
-{"pid":257,"codec":"AAC","type":"audio"}
-{"pid":1001,"codec":"SCTE35","type":"cue"}
-{"pidsToDrop":[257,1001],"total":12929,"filtered":334,"packetBeforePAT":1,"percentage":0.025910743}
+	require.Equal(t, `{"pid":256,"kind":"video","codec":"avc","streamType":27}
+{"pid":257,"kind":"audio","codec":"aac","streamType":15,"language":"und"}
+{"pid":1001,"kind":"cue","codec":"scte-35","streamType":134}
+{"dropped":[257,1001],"packets":12929,"nulled":2832,"pmtSections":167}
 `, stdout.String())
-	// The packet before the first PAT is left out, and the PMTs are rewritten.
+	// The packets keep their places: the dropped ones are null packets, and
+	// the PMTs are rewritten.
 	filtered, err := os.ReadFile(out)
 	require.NoError(t, err)
 	source, err := os.ReadFile(testStream)
 	require.NoError(t, err)
-	require.Len(t, filtered, len(source)-188)
-	require.NotEqual(t, source[188:], filtered)
+	require.Len(t, filtered, len(source))
+	for i := 0; i < len(source); i += 188 {
+		in, got := source[i:i+188], filtered[i:i+188]
+		switch pid := int(in[1]&0x1f)<<8 | int(in[2]); pid {
+		case 257, 1001:
+			require.Equal(t, []byte{0x47, 0x1f, 0xff}, got[:3])
+		case 4096:
+			require.NotEqual(t, in, got)
+		default:
+			require.Equal(t, in, got)
+		}
+	}
 
-	// To stdout, the records go to stderr.
+	// Without -drop the stream is copied, and to stdout the records go to
+	// stderr.
 	stdout.Reset()
 	require.NoError(t, run([]string{"mp2ts-pidfilter", "-output", "-", testStream}, &stdout, &stderr))
-	require.Equal(t, source[188:], stdout.Bytes())
-	require.Contains(t, stderr.String(), `"pidsToDrop": []`)
+	require.Equal(t, source, stdout.Bytes())
+	require.Contains(t, stderr.String(), `"dropped": []`)
 }
 
 func TestRunErrors(t *testing.T) {

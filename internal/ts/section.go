@@ -27,6 +27,9 @@ type SectionAssembler struct {
 // Reset drops a section that is not complete, as after a lost packet.
 func (a *SectionAssembler) Reset() { a.open = false }
 
+// Pending reports a section that has started and is not complete.
+func (a *SectionAssembler) Pending() bool { return a.open }
+
 // Add takes the payload of the PID's next packet and calls emit for each
 // section that it completes. The section is valid until the next call of Add.
 func (a *SectionAssembler) Add(payload []byte, pusi bool, emit func(section []byte)) {

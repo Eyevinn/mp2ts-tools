@@ -14,8 +14,8 @@ data from MPEG-2 TS streams.
 
 ### Input: transport streams and captures
 
-`mp2ts-info`, `mp2ts-nallister`, `mp2ts-pslister`, `mp2ts-extract` and `mp2ts-pidfilter` read a
-transport stream from a file or from stdin (`-`). They also read a network capture of a stream sent
+`mp2ts-info`, `mp2ts-nallister`, `mp2ts-pslister`, `mp2ts-extract`, `mp2ts-pidfilter` and
+`mp2ts-timeshift` read a transport stream from a file or from stdin (`-`). They also read a network capture of a stream sent
 over UDP, with or without RTP, as tcpdump and Wireshark write it: a pcap or pcapng file, which is
 told by how it starts. No capture library is needed, and a capture can be piped in:
 
@@ -170,9 +170,36 @@ mp2ts-extract -pid 512 -output video.hevc input.ts
 mp2ts-extract -output - input.ts > video.264
 ```
 
+### mp2ts-pidfilter
+
+`mp2ts-pidfilter` drops PIDs from a transport stream. The packets of a dropped PID become null
+packets, and the PMTs that list it are rewritten without it, in programs of their own or in a
+stream with many programs. Every packet keeps its place, so the output has the bitrate and PCR
+timing of the input:
+
+- a PMT that gets shorter is followed by null packets in the packets it no longer needs, and the
+  continuity counters of the PMT PID keep the input's own pattern
+- a packet of a dropped PID that carries a PCR keeps its adaptation field, with the PCR, and loses
+  its payload, so a program whose PCR is on a dropped PID still has it
+
+The PAT and the PMTs cannot be dropped. The streams of the programs and the number of packets
+read, made null and rewritten are written as JSON.
+
+**Options:**
+- `-drop "256 257"` - PIDs to drop, split by space or comma (default none: the stream is copied)
+- `-output <file>` - Output file path (required, use `-` for stdout; the JSON then goes to stderr)
+- `-indent=false` - Write the JSON on one line
+
+**Example:**
+```sh
+mp2ts-pidfilter -drop "257,1001" -output out.ts input.ts
+```
+
 ### mp2ts-timeshift
 
-`mp2ts-timeshift` shifts all PTS/DTS/PCR_base values in a transport stream by a specified offset. The main use-case is to generate TS files with timestamp wrap-around for testing purposes.
+`mp2ts-timeshift` shifts all PTS, DTS, PCR and OPCR values in a transport stream by an offset. The
+main use is to make TS files whose timestamps wrap around, for tests. Nothing else in the packets
+changes.
 
 **Options:**
 - `-offset N` - Timestamp offset in 90kHz units (can be negative)

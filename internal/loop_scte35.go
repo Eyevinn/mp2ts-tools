@@ -5,8 +5,8 @@ import (
 	"encoding/binary"
 	"fmt"
 
-	"github.com/Comcast/gots/v2"
 	"github.com/Comcast/gots/v2/scte35"
+	"github.com/Eyevinn/mp2ts-tools/internal/ts"
 )
 
 // SCTE35Section is one splice_info_section, from table_id to CRC_32, with the
@@ -476,7 +476,7 @@ func (p *scte35Patcher) packets(data []byte, wrap int, loopDur int64) map[int][]
 		for _, o := range p.ids[k] {
 			binary.BigEndian.PutUint32(sec[o:], binary.BigEndian.Uint32(sec[o:])+uint32(wrap)*p.step)
 		}
-		copy(sec[len(sec)-4:], gots.ComputeCRC(sec[:len(sec)-4]))
+		binary.BigEndian.PutUint32(sec[len(sec)-4:], ts.CRC32(sec[:len(sec)-4]))
 		for j, b := range sec {
 			pkt := s.Pos[j] / PacketSize
 			buf, ok := out[pkt]

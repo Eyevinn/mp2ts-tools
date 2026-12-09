@@ -7,15 +7,18 @@ import (
 	"os"
 
 	"github.com/Eyevinn/mp2ts-tools/internal"
-	"github.com/Eyevinn/mp2ts-tools/internal/ts"
 )
 
-const description = `filters out some chosen pids from the ts packet.
-Drop nothing and list all PIDs if empty pids list is specified (by default).
-However, PAT(0) and PMT must not be dropped.
+const description = `drops PIDs from a transport stream. The packets of the
+dropped PIDs become null packets, or keep only their adaptation field when it
+carries a PCR, and the PMTs are rewritten without them. A PMT that gets shorter
+is followed by null packets in the packets it no longer needs. Every packet
+keeps its place, so the output has the bitrate and PCR timing of the input.
+Programs and their PMTs, and the PAT, cannot be dropped.
 
-The streams and the number of packets are written as JSON to stdout, or to
-stderr when the transport stream goes to stdout.`
+Without -drop, the stream is copied as it is. The streams of the programs and
+the packet counts are written as JSON to stdout, or to stderr when the
+transport stream goes to stdout.`
 
 func run(args []string, stdout, stderr io.Writer) (err error) {
 	cmd := internal.NewCommand(args, stdout, stderr, description,
@@ -23,7 +26,7 @@ func run(args []string, stdout, stderr io.Writer) (err error) {
 		`-drop 300 -output - input.ts > out.ts`)
 	var drop, output string
 	var indent bool
-	cmd.StringVar(&drop, "drop", "", "pids to drop in the PMT (split by space or comma), e.g. \"256 257\"")
+	cmd.StringVar(&drop, "drop", "", "PIDs to drop, split by space or comma, e.g. \"256 257\"")
 	cmd.StringVar(&output, "output", "", "save the TS packets into the given file (filepath) or stdout (-)")
 	cmd.BoolVar(&indent, "indent", true, "indent JSON output")
 	input, ok, err := cmd.ParseInput(args)
@@ -59,7 +62,7 @@ func run(args []string, stdout, stderr io.Writer) (err error) {
 	buffered := bufio.NewWriter(tsOut)
 	ctx, stop := internal.InterruptContext()
 	defer stop()
-	if err := internal.FilterPids(ctx, text, buffered, ts.NewPacketReader(src), pids, indent); err != nil {
+	if err := internal.FilterPids(ctx, src, buffered, internal.NewRecordWriter(text, indent, false), pids); err != nil {
 		return err
 	}
 	return buffered.Flush()

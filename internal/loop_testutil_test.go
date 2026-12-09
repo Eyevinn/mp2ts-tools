@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Comcast/gots/v2"
+	"github.com/Eyevinn/mp2ts-tools/internal/ts"
 	"github.com/Eyevinn/mp4ff/bits"
 )
 
@@ -223,7 +223,7 @@ func psiSection(tableID byte, idExt int, body []byte) []byte {
 	n := 5 + len(body) + 4
 	s := []byte{tableID, 0xb0 | byte(n>>8), byte(n), byte(idExt >> 8), byte(idExt), 0xc1, 0, 0}
 	s = append(s, body...)
-	return append(s, gots.ComputeCRC(s)...)
+	return binary.BigEndian.AppendUint32(s, ts.CRC32(s))
 }
 
 // pesPackets carries a PES in TS packets of pid; the last is padded with
