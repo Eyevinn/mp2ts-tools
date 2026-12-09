@@ -82,8 +82,10 @@ summary of mp2ts-nallister is the `VideoInfo` of mp2ts-info, so the tools agree.
   sections are rewritten in the packets that carried them, held until the section is complete,
   with null packets for what a shorter section no longer needs. Packet count and PCR positions
   never change; the PMT PID's continuity counters keep the source's pattern.
-- `Timeshift()` (`timeshift.go`) — mp2ts-timeshift: PCR, OPCR, PTS and DTS moved in place with the
-  `loop_packet.go` helpers.
+- `Timeshift()` (`timeshift.go`) — mp2ts-timeshift, a `ts.Demuxer` handler: PCR, OPCR, PTS and DTS
+  moved in place with the `loop_packet.go` helpers, and SCTE-35 sections moved by their
+  `pts_adjustment` (packets held until a section is complete, read with the loop's
+  `sectionAssembler`, which keeps each byte's position).
 - `PrepareLoop()` / `Loop.WriteLaps()` (`loop.go`) — The mp2ts-loop pipeline: scan the mapped input once into a `streamIndex` (`loop_scan.go`, with access points, picture numbering, field structure (field pictures, field order, pulldown), seam marking and audio frame headers in `loop_es.go`), choose the loop (`loop_plan.go`), build one lap from the window's own packets (`loop_segment.go`), and write laps with per-lap patching and audio and data PES moved across the seam with their pictures (`loop_lap.go`) to a writer or paced UDP (`loop_send.go`). Packet bytes are read and patched in place (`loop_packet.go`); no TS library is used there. MPEG-2 video is parsed from start codes (`mpeg2video.go`). SCTE-35 cues (`loop_scte35.go`, parsed with gots) are kept only if their whole break is inside the loop, and re-stamped per lap (`pts_adjustment`, event IDs, CRC_32). `cmd/mp2ts-loop/PLAN.md` has the design notes.
 
 **One TS library is still used, beside `internal/ts`:**

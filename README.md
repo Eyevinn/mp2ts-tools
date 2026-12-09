@@ -197,9 +197,10 @@ mp2ts-pidfilter -drop "257,1001" -output out.ts input.ts
 
 ### mp2ts-timeshift
 
-`mp2ts-timeshift` shifts all PTS, DTS, PCR and OPCR values in a transport stream by an offset. The
-main use is to make TS files whose timestamps wrap around, for tests. Nothing else in the packets
-changes.
+`mp2ts-timeshift` shifts all PTS, DTS, PCR and OPCR values in a transport stream by an offset,
+and the splice times of SCTE 35 cues with them. The main use is to make TS files whose timestamps
+wrap around, for tests. A cue is moved by its `pts_adjustment`, which applies to all its splice
+times, and gets a new CRC_32. Nothing else in the packets changes.
 
 **Options:**
 - `-offset N` - Timestamp offset in 90kHz units (can be negative)

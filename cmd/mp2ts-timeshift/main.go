@@ -11,12 +11,15 @@ import (
 	"github.com/Eyevinn/mp2ts-tools/internal"
 )
 
-const description = `shifts all PTS, DTS, PCR and OPCR values in a transport stream by an offset.
-The main use is to make streams whose timestamps wrap around, for tests.
+const description = `shifts all PTS, DTS, PCR and OPCR values in a transport stream by an offset,
+and the splice times of SCTE 35 cues with them. The main use is to make
+streams whose timestamps wrap around, for tests.
 
 The offset is in 90 kHz units, as PTS and DTS, and can be negative. PTS and
 DTS wrap at 2^33, and PCR and OPCR, in 27 MHz units, are moved by 300 times
-the offset. The number of packets and values is written to stderr.`
+the offset. An SCTE 35 cue is moved by its pts_adjustment, which applies to
+all its splice times, and gets a new CRC_32. The number of packets and values
+is written to stderr.`
 
 func run(args []string, stdout, stderr io.Writer) (err error) {
 	cmd := internal.NewCommand(args, stdout, stderr, description,
@@ -60,8 +63,8 @@ func run(args []string, stdout, stderr io.Writer) (err error) {
 	if err := buffered.Flush(); err != nil {
 		return err
 	}
-	_, err = fmt.Fprintf(stderr, "Shifted %d PCR/OPCR and %d PTS/DTS values in %d packets by %d (90kHz units)\n",
-		report.PCRs, report.Timestamps, report.Packets, offset)
+	_, err = fmt.Fprintf(stderr, "Shifted %d PCR/OPCR, %d PTS/DTS and %d SCTE 35 sections in %d packets by %d (90kHz units)\n",
+		report.PCRs, report.Timestamps, report.SCTE35, report.Packets, offset)
 	return err
 }
 
