@@ -73,6 +73,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and no longer prints the language as a line of text in its JSON
 - mp2ts-nallister and mp2ts-pslister no longer stop at an SEI message that cannot be read, list
   parameter sets that come in another order than VPS, SPS, PPS, and give the picture type from all slices
+- mp2ts-nallister `-sei` reads AVC pic_timing messages without pic_struct, and HEVC ones whose
+  delays hold 00 00 03, with mp4ff v0.65.0
 - mp2ts-nallister `-smpte2038` gives line numbers above 255, and lists PES that end with stuffing
 - mp2ts-nallister, mp2ts-pslister and mp2ts-loop no longer panic on a corrupt HEVC slice header,
   with mp4ff v0.63.0. mp2ts-pslister shows the SPS fields that version adds

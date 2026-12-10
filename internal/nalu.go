@@ -7,12 +7,13 @@ import (
 )
 
 // PicTimingAvcOut is a richer representation of PicTimingAvcSEI that exposes all fields
-// including those hidden by the mp4ff ClockTSAvc MarshalJSON.
+// including those hidden by the mp4ff ClockTSAvc MarshalJSON. A message without pic_struct
+// (pic_struct_present_flag 0 in the SPS VUI) has no pict_struct and no clocks.
 type PicTimingAvcOut struct {
-	PictStruct      uint8           `json:"pict_struct"`
+	PictStruct      *uint8          `json:"pict_struct,omitzero"`
 	CpbRemovalDelay *uint           `json:"cpb_removal_delay,omitzero"`
 	DpbOutputDelay  *uint           `json:"dpb_output_delay,omitzero"`
-	Clocks          []ClockTSAvcOut `json:"clocks"`
+	Clocks          []ClockTSAvcOut `json:"clocks,omitzero"`
 }
 
 // ClockTSAvcOut exposes all fields of a clock timestamp from pic_timing SEI.
@@ -32,14 +33,16 @@ type ClockTSAvcOut struct {
 // picTimingAvcToOut converts a PicTimingAvcSEI to a richer output struct
 // that exposes all clock timestamp fields hidden by MarshalJSON.
 func picTimingAvcToOut(pt *sei.PicTimingAvcSEI) PicTimingAvcOut {
-	out := PicTimingAvcOut{
-		PictStruct: pt.PictStruct,
-		Clocks:     make([]ClockTSAvcOut, 0, len(pt.Clocks)),
-	}
+	var out PicTimingAvcOut
 	if pt.CbpDbpDelay != nil {
 		out.CpbRemovalDelay = &pt.CbpDbpDelay.CpbRemovalDelay
 		out.DpbOutputDelay = &pt.CbpDbpDelay.DpbOutputDelay
 	}
+	if pt.NoPicStruct {
+		return out
+	}
+	out.PictStruct = &pt.PictStruct
+	out.Clocks = make([]ClockTSAvcOut, 0, len(pt.Clocks))
 	for _, c := range pt.Clocks {
 		co := ClockTSAvcOut{
 			ClockTimeStampFlag: c.ClockTimeStampFlag,

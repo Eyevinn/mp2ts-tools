@@ -1,7 +1,7 @@
 github.com/Comcast/gots/v2 v2.3.0 h1:UQ5zx90hTYg6cuyLPFwrts0J+MSpxDnjIrAtPi4zkVg=
 github.com/Comcast/gots/v2 v2.3.0/go.mod h1:firJ11on3eUiGHAhbY5cZNqG0OqhQ1+nSZHfsEEzVVU=
-github.com/Eyevinn/mp4ff v0.63.0 h1:u5ys+KWdmLAifmNeXrW3AUKkYQ1JDD9e4tVqtja2NKw=
-github.com/Eyevinn/mp4ff v0.63.0/go.mod h1:97zsDIJUiDTYqKpqq/b1K9foamxXmvsgE4GdPrPK3ks=
+github.com/Eyevinn/mp4ff v0.65.0 h1:hvYXgFMVeVR+maOtpQOIbPJ/JkyFBNQEvp8R0WkDXr8=
+github.com/Eyevinn/mp4ff v0.65.0/go.mod h1:97zsDIJUiDTYqKpqq/b1K9foamxXmvsgE4GdPrPK3ks=
 github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c=
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/go-test/deep v1.1.0 h1:WOcxcdHcvdgThNXjw0t76K42FXTU7HpNQWHpA2HHNlg=
