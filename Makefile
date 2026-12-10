@@ -37,6 +37,7 @@ coverage:
 .PHONY: check
 check: prepare
 	golangci-lint run
+	scripts/check-changelog.sh
 
 # images/social-preview.png is the social preview of the repository: the logo
 # centred on the 1280x640 that GitHub asks for, on the logo's background colour.
