@@ -313,7 +313,7 @@ If you have the source code you should be able to run a tool like
 ```sh
 > cd cmd/mp2ts-info
 > go mod tidy
-> go run . h
+> go run . -h
 ```
 
 Alternatively, you can use the Makefile to build the tools
