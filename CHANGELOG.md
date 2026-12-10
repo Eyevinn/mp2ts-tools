@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-10
+
 ### Changed
 
 - mp2ts-info is rewritten: it reads the whole input and writes one JSON document, in a new format,
@@ -21,22 +23,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Its JSON lists streams as the other tools do, with a new packet count record
 - mp2ts-timeshift also shifts OPCR and the SCTE 35 cue times (by `pts_adjustment`), keeps the PTS
   and DTS marker bits of the source, and reads captures and `-version` as the other tools do
-- Go 1.27 is required, and go-astits is no longer used; gots is used only for SCTE 35
+- Go 1.27 is required, mp4ff is v0.65.0, go-astits is no longer used, and gots is used only for SCTE 35
 - mp2ts-loop has a new engine: a lap is the source's own packets, with only what a seam needs
-  patched (continuity counters, PCR, timestamps, the first and last audio PES)
-- mp2ts-loop loops variable-rate streams with their source timing, and keeps the PCR within 40 ms
-  across the seam
-- mp2ts-loop ranks loops by picture numbering, DTS step, field order, whole frame periods, audio
-  and output rate at the seam before length, and never spans a PCR discontinuity
-- mp2ts-loop paces UDP output by the output PCR, and sends the PAT and PMT once before the first lap
-- mp2ts-loop moves the PES of data streams (SMPTE ST 2038 ANC, teletext, subtitles) across the
-  seam with the picture of their PTS, as it does audio
-- mp2ts-loop loops audio and data over the PTS interval of the loop's pictures, and warns of a gap
-  in every lap when the file lacks a stream's audio or data at an end of the loop
-- mp2ts-loop `-m` defaults to one lap for file output, `-d` bounds the loop search, and a stream
-  that cannot be looped gives an error and exit status 1
-- mp2ts-loop `-scan` report has a new format with the access points, the chosen loop, the lap,
-  continuity errors and warnings
+  patched. Variable-rate streams loop with their source timing, the PCR stays within 40 ms across
+  the seam, and UDP output is paced by the output PCR
+- mp2ts-loop ranks loops by how well the seam joins (picture numbering, DTS step, field order,
+  audio, output rate) before length, never spans a PCR discontinuity, and moves audio and data PES
+  (SMPTE ST 2038, teletext, subtitles) across the seam with their pictures, warning of gaps
+- mp2ts-loop `-m` defaults to one lap for file output, `-d` bounds the loop search, a stream that
+  cannot be looped exits with status 1, and the `-scan` report has a new format
 
 ### Added
 
@@ -50,20 +45,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - mp2ts-nallister and mp2ts-pslister `-text` writes a line of text for each record, and `-pid` chooses
   the video PIDs. mp2ts-nallister `-ps` lists parameter sets, and it lists MPEG-2 video pictures
 - mp2ts-extract extracts any PES stream with `-pid`, as audio, and reports what it extracted
-- mp2ts-loop loops AVC and HEVC streams without IDR or CRA from recovery point SEI, marked with
-  `broken_link_flag` at the seam
-- mp2ts-loop reads E-AC-3, and cuts audio whose frames it does not parse (LATM, S302M, AC-4, or a
-  PES damaged by a lost packet) on PES boundaries
+- mp2ts-loop loops AVC and HEVC streams without IDR or CRA from recovery point SEI, pairs field
+  pictures into frames, keeps field order and 3:2 pulldown across the seam, and detects the frame rate
+- mp2ts-loop reads E-AC-3, and cuts audio it does not parse (LATM, S302M, AC-4, a damaged PES) on
+  PES boundaries
 - mp2ts-loop `-o -` writes to stdout, `-ttl` sets the multicast TTL, `-q` silences the report, and
   the input may be `-` for stdin or a named pipe
-- mp2ts-loop reports the source's continuity errors and those inside the loop, replaces corrupt
-  packets by null packets, and warns when the PAT lists more than one program
-- mp2ts-loop refuses content whose video or audio PES do not start at a TS packet, an ISDB-T BTS,
-  a video DTS that counts pictures, and a PCR that does not keep time with the video
-- mp2ts-loop pairs field pictures (MPEG-2, H.264 PAFF, H.265) into frames and keeps the field
-  order and pulldown cadence across the seam, so 3:2 pulldown loops hold whole cycles
-- mp2ts-loop detects the frame rate from how long pictures are shown, and its `-scan` report
-  gives the field pictures, field order and pulldown pictures
+- mp2ts-loop reports continuity errors, replaces corrupt packets by null packets, and refuses
+  content it cannot loop cleanly (PES not starting a packet, ISDB-T BTS, a PCR off the video clock)
 
 ### Fixed
 
@@ -74,10 +63,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - mp2ts-nallister and mp2ts-pslister no longer stop at an SEI message that cannot be read, list
   parameter sets that come in another order than VPS, SPS, PPS, and give the picture type from all slices
 - mp2ts-nallister `-sei` reads AVC pic_timing messages without pic_struct, and HEVC ones whose
-  delays hold 00 00 03, with mp4ff v0.65.0
+  delays hold 00 00 03
 - mp2ts-nallister `-smpte2038` gives line numbers above 255, and lists PES that end with stuffing
 - mp2ts-nallister, mp2ts-pslister and mp2ts-loop no longer panic on a corrupt HEVC slice header,
-  with mp4ff v0.63.0. mp2ts-pslister shows the SPS fields that version adds
+  and mp2ts-pslister shows more SPS fields
 - mp2ts-loop no longer repeats the payload of an audio packet that the source sends twice
 
 ## [0.4.0] - 2026-10-09
@@ -148,7 +137,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - initial version of the repo
 - ts-info tool
 
-[Unreleased]: https://github.com/Eyevinn/mp2ts-tools/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/Eyevinn/mp2ts-tools/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/Eyevinn/mp2ts-tools/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Eyevinn/mp2ts-tools/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Eyevinn/mp2ts-tools/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/Eyevinn/mp2ts-tools/compare/v0.2.0...v0.2.1
