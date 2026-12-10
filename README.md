@@ -320,11 +320,14 @@ Alternatively, you can use the Makefile to build the tools
 or make a coverage check. The `-version` option reports the version Go
 embeds from the Git tag and commit (also for `go install`).
 
-## Commits and ChangeLog
+## Contributing and changes
 
-This project aims to follow Semantic Versioning and
-[Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/).
-There is a manual [ChangeLog](CHANGELOG.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to contribute. This project aims to follow Semantic
+Versioning and [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/).
+
+See [CHANGELOG.md](CHANGELOG.md) for a list of changes. Changes since the latest release are listed in
+[changelog.d](changelog.d/), one file per change, and move into CHANGELOG.md when the next version
+is released.
 
 ## License
 
