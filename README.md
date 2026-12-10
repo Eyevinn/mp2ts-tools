@@ -1,3 +1,5 @@
+<img src="images/mp2ts-tools-logo.svg" alt="mp2ts-tools – MPEG-2 transport stream tools in Go" width="480">
+
 ![Test](https://github.com/Eyevinn/mp2ts-tools/workflows/Go/badge.svg)
 [![golangci-lint](https://github.com/Eyevinn/mp2ts-tools/actions/workflows/golangci-lint.yml/badge.svg)](https://github.com/Eyevinn/mp2ts-tools/actions/workflows/golangci-lint.yml)
 [![GoDoc](https://godoc.org/github.com/Eyevinn/mp2ts-tools?status.svg)](http://godoc.org/github.com/Eyevinn/mp2ts-tools)
@@ -327,6 +329,10 @@ There is a manual [ChangeLog](CHANGELOG.md).
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+The gopher in the logo is adapted from the Go gopher, created by
+[Renée French](https://reneefrench.blogspot.com/) and licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## Support
 
