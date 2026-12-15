@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Changes since the latest release are listed in [changelog.d](changelog.d/).
 
+## [0.6.0] - 2026-12-15
+
+### Added
+
+- mp2ts-loop reads pcap and pcapng captures, as the other tools do, and loops the TS of one UDP flow,
+  chosen with `-flow`; `-scan` reports it as `flow` (PR #42)
+
+### Fixed
+
+- mp2ts-loop sends the audio and data that move across the seam of a variable-rate stream when they
+  are due, instead of up to the idle end of a lap late (PR #42)
+
 ## [0.5.0] - 2026-12-10
 
 ### Changed
@@ -139,7 +151,8 @@ Changes since the latest release are listed in [changelog.d](changelog.d/).
 - initial version of the repo
 - ts-info tool
 
-[Unreleased]: https://github.com/Eyevinn/mp2ts-tools/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/Eyevinn/mp2ts-tools/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/Eyevinn/mp2ts-tools/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Eyevinn/mp2ts-tools/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Eyevinn/mp2ts-tools/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Eyevinn/mp2ts-tools/compare/v0.2.1...v0.3.0
