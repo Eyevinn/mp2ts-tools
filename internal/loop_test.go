@@ -7,11 +7,15 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/Comcast/gots/v2/scte35"
+	"github.com/Eyevinn/mp2ts-tools/internal/pcap"
+	"github.com/Eyevinn/mp2ts-tools/internal/pcap/pcaptest"
 	"github.com/Eyevinn/mp2ts-tools/internal/ts"
 )
 
@@ -577,6 +581,63 @@ func TestInputNotTS(t *testing.T) {
 	}
 	if _, err := PrepareLoop(context.Background(), t.TempDir(), LoopOptions{}); err == nil {
 		t.Error("a directory is not a TS")
+	}
+}
+
+// TestLoopCapture checks that a capture file is looped as the TS of one of its
+// flows: the first that carries TS, or the one that Flow chooses, here sent
+// with RTP headers.
+func TestLoopCapture(t *testing.T) {
+	first := buildStream(t, streamOptions{seconds: 4})
+	second := variableRate(buildStream(t, streamOptions{seconds: 4, hevc: true}), 1)
+	frames := append(captureOf(first, tBitrate, captureDst, false, nil),
+		captureOf(second, tBitrate, otherDst, true, nil)...)
+	dir := t.TempDir()
+	write := func(name string, data []byte) string {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	capture := write("capture.pcap", pcaptest.Pcap(pcaptest.LinkEthernet, frames...))
+	const laps = 3
+	for _, c := range []struct {
+		flow   pcap.Filter
+		stream []byte
+		dst    string
+		note   bool
+	}{
+		{pcap.Filter{}, first, captureDst.String(), true},
+		{pcap.Filter{Port: otherDst.Port()}, second, otherDst.String(), false},
+	} {
+		opts := LoopOptions{MaxDurationMS: 2000}
+		_, want, _ := loopData(t, c.stream, opts, laps)
+		opts.Flow = c.flow
+		l, err := PrepareLoop(context.Background(), capture, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got bytes.Buffer
+		if _, err := l.WriteLaps(context.Background(), []LapOutput{WriterOutput{W: &got}}, laps); err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(got.Bytes(), want) {
+			t.Errorf("flow %q: the laps differ from those of its TS", c.flow)
+		}
+		if note := anyHas(l.Report.Warnings, "the capture has 1 more with TS"); l.Report.Flow != c.dst || note != c.note {
+			t.Errorf("flow %q: read %s, warnings %v", c.flow, l.Report.Flow, l.Report.Warnings)
+		}
+	}
+
+	// A flow is chosen only in a capture file, and one that is there.
+	_, err := PrepareLoop(context.Background(), write("first.ts", first), LoopOptions{Flow: pcap.Filter{Port: 5000}})
+	if err == nil || !strings.Contains(err.Error(), "-flow is for a capture file") {
+		t.Errorf("TS with a flow: %v", err)
+	}
+	_, err = PrepareLoop(context.Background(), capture, LoopOptions{Flow: pcap.Filter{Port: 6000}})
+	if !errors.Is(err, pcap.ErrNoFlow) {
+		t.Errorf("no flow to port 6000: %v", err)
 	}
 }
 

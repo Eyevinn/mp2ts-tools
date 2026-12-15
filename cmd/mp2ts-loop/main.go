@@ -15,6 +15,7 @@ import (
 	"syscall"
 
 	"github.com/Eyevinn/mp2ts-tools/internal"
+	"github.com/Eyevinn/mp2ts-tools/internal/pcap"
 )
 
 var usg = `Usage of %s:
@@ -41,11 +42,15 @@ advanced each lap.
 The supported codecs are H.264, H.265 and MPEG-2 video, and AAC (ADTS), MPEG
 audio, AC-3 and E-AC-3, cut on frame boundaries; other audio (LATM, S302M, AC-4)
 is cut on PES boundaries.
+
+The input is a transport stream, or a pcap or pcapng capture of one sent over
+UDP, with or without RTP, of which one flow is looped.
 `
 
 // Options holds the parsed command-line configuration.
 type Options struct {
-	Input         string             // input TS file (positional), "-" for stdin
+	Input         string             // input TS or capture file (positional), "-" for stdin
+	Flow          pcap.Filter        // -flow UDP flow of a capture
 	OutFile       string             // -o output file, "-" for stdout
 	UDPAddr       string             // -a output UDP address host:port
 	TTL           int                // -ttl multicast TTL
@@ -66,11 +71,12 @@ func newFlagSet() *flag.FlagSet {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, usg, name, name)
-		fmt.Fprintf(os.Stderr, "\nRun as: %s [options] file.ts with options:\n\n", name)
+		fmt.Fprintf(os.Stderr, "\nRun as: %s [options] file (- for stdin) with options:\n\n", name)
 		fs.PrintDefaults()
 		fmt.Fprintf(os.Stderr, "\nExamples:\n")
 		fmt.Fprintf(os.Stderr, "  %s -scan input.ts                      # the analysis and chosen loop as JSON\n", name)
 		fmt.Fprintf(os.Stderr, "  %s -a 239.0.0.1:1234 input.ts          # endless, over UDP, paced by the output PCR\n", name)
+		fmt.Fprintf(os.Stderr, "  %s -a 239.0.0.1:1234 capture.pcap      # the same, from the TS of a capture\n", name)
 		fmt.Fprintf(os.Stderr, "  %s -m 3 -o out.ts input.ts             # three laps to a file\n", name)
 		fmt.Fprintf(os.Stderr, "  %s -m 3 -o - input.ts | ffplay -       # three laps to stdout\n", name)
 	}
@@ -79,7 +85,7 @@ func newFlagSet() *flag.FlagSet {
 
 func parseOptions(args []string) (Options, error) {
 	var opts Options
-	var fpsStr string
+	var fpsStr, flow string
 
 	fs := newFlagSet()
 	fs.StringVar(&opts.OutFile, "o", "", `output file ("-" for stdout)`)
@@ -88,6 +94,8 @@ func parseOptions(args []string) (Options, error) {
 	fs.IntVar(&opts.DurationMS, "d", 0, "longest loop to consider, in ms (0 = no limit)")
 	fs.BoolVar(&opts.ScanOnly, "scan", false, "print the analysis and chosen loop as JSON and exit")
 	fs.StringVar(&opts.WritePrepared, "write-prepared", "", "also write one lap to this file (debug)")
+	fs.StringVar(&flow, "flow", "", "for a capture file: the UDP flow to read, by its destination as address:port,\n"+
+		"address or port (default the first flow that carries TS)")
 	fs.StringVar(&fpsStr, "fps", "", "frame rate when it cannot be detected: 25, 29.97, 30000/1001, ...")
 	fs.IntVar(&opts.Laps, "m", -1, "number of laps (default: 1 for file output only, endless with -a)")
 	fs.BoolVar(&opts.Indent, "indent", false, "indent JSON output")
@@ -107,13 +115,18 @@ func parseOptions(args []string) (Options, error) {
 		}
 		opts.FPS = fr
 	}
+	f, err := pcap.ParseFilter(flow)
+	if err != nil {
+		return opts, fmt.Errorf("-flow: %w", err)
+	}
+	opts.Flow = f
 	if opts.TTL < 0 || opts.TTL > 255 {
 		return opts, fmt.Errorf("bad -ttl %d", opts.TTL)
 	}
 	rest := fs.Args()
 	if len(rest) != 1 {
 		fs.Usage()
-		return opts, errors.New("give exactly one input TS file")
+		return opts, errors.New("give exactly one input file")
 	}
 	opts.Input = rest[0]
 	if !opts.ScanOnly && opts.OutFile == "" && opts.UDPAddr == "" && opts.WritePrepared == "" {
@@ -225,7 +238,7 @@ func fileOutput(path string) (internal.LapOutput, func() error, error) {
 
 func run(ctx context.Context, opts Options) error {
 	loop, err := internal.PrepareLoop(ctx, opts.Input,
-		internal.LoopOptions{FrameRate: opts.FPS, MaxDurationMS: opts.DurationMS})
+		internal.LoopOptions{FrameRate: opts.FPS, MaxDurationMS: opts.DurationMS, Flow: opts.Flow})
 	if opts.ScanOnly && loop != nil {
 		if perr := printJSON(loop.Report, opts.Indent); perr != nil {
 			return perr

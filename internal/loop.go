@@ -1,18 +1,24 @@
 package internal
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"math"
 	"os"
+
+	"github.com/Eyevinn/mp2ts-tools/internal/pcap"
 )
 
 // LoopOptions bound the loop mp2ts-loop chooses.
 type LoopOptions struct {
 	FrameRate     FrameRate // zero: detected from the video DTS
 	MaxDurationMS int       // longest loop to consider; 0: no limit
+	// Flow chooses the UDP flow of a capture file; the zero Filter is the
+	// first flow that carries TS.
+	Flow pcap.Filter
 }
 
 // maxLoopDurationMS is a day: far beyond any loop, well within the 33-bit PTS.
@@ -127,6 +133,7 @@ type LapReport struct {
 // ScanReport is what mp2ts-loop found and chose, as `mp2ts-loop -scan` prints it.
 type ScanReport struct {
 	Input            string              `json:"input"`
+	Flow             string              `json:"flow,omitempty"` // a capture's flow that was read, by its destination
 	Packets          int                 `json:"packets"`
 	Program          int                 `json:"program"`
 	PMTPID           int                 `json:"pmtPid"`
@@ -286,19 +293,27 @@ func planLoopSCTE35(idx *streamIndex, plan *loopPlan) {
 	}
 }
 
-// PrepareLoop reads a TS ("-" for stdin), scans it, chooses the loop and builds
-// its lap. When no loop can be made, it returns the report so far along with
-// the error; the report is nil when the input cannot be read as a TS at all.
+// PrepareLoop reads a TS, or a pcap or pcapng capture of one sent over UDP
+// ("-" for stdin), scans it, chooses the loop and builds its lap. When no loop
+// can be made, it returns the report so far along with the error; the report
+// is nil when the input cannot be read as a TS at all.
 func PrepareLoop(ctx context.Context, path string, opts LoopOptions) (*Loop, error) {
 	if opts.MaxDurationMS < 0 || opts.MaxDurationMS > maxLoopDurationMS {
 		return nil, fmt.Errorf("the longest loop must be at most a day, not %d ms", opts.MaxDurationMS)
 	}
-	data, release, err := readInput(path)
+	data, capture, release, err := readInput(path, opts.Flow)
 	if err != nil {
 		return nil, err
 	}
 	defer release()
-	return prepareLoop(ctx, path, data, opts)
+	l, err := prepareLoop(ctx, path, data, opts)
+	if l != nil && capture != nil {
+		l.Report.Flow = capture.Flows[capture.Read].Dst.String()
+		if note := otherFlowsNote(*capture); note != "" && opts.Flow.IsZero() {
+			l.Report.Warnings = append(l.Report.Warnings, note)
+		}
+	}
+	return l, err
 }
 
 // prepareLoop prepares the loop of the TS data, read from input.
@@ -325,9 +340,10 @@ func prepareLoop(ctx context.Context, input string, data []byte, opts LoopOption
 	return l, nil
 }
 
-// readInput returns the whole input, mapped when it is a file, and a function
-// that releases it.
-func readInput(path string) ([]byte, func(), error) {
+// readInput returns the TS of the input and a function that releases it: the
+// whole input, mapped when it is a file, or for a capture file, the TS of the
+// UDP flow that flow chooses, with what was found in the capture.
+func readInput(path string, flow pcap.Filter) ([]byte, *pcap.Stats, func(), error) {
 	var data []byte
 	release := func() {}
 	var err error
@@ -337,13 +353,43 @@ func readInput(path string) ([]byte, func(), error) {
 		data, release, err = mapFile(path)
 	}
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	if len(data) == 0 {
 		release()
-		return nil, nil, fmt.Errorf("%q is empty", path)
+		return nil, nil, nil, fmt.Errorf("%q is empty", path)
 	}
-	return data, release, nil
+	if !pcap.IsCapture(data) && flow.IsZero() {
+		return data, nil, release, nil
+	}
+	defer release()
+	stream, capture, err := readFlow(data, flow)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return stream, capture, func() {}, nil
+}
+
+// readFlow returns the TS packets of the UDP flow that flow chooses in a
+// capture file, as the other tools read it (NewSource), 188 bytes each.
+func readFlow(file []byte, flow pcap.Filter) ([]byte, *pcap.Stats, error) {
+	src, err := NewSource(bytes.NewReader(file), flow)
+	if err != nil {
+		return nil, nil, err
+	}
+	var stream []byte
+	for {
+		p, err := src.Next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return nil, nil, err
+		}
+		stream = append(stream, p.Data...)
+	}
+	capture := src.(*pcap.Source).Capture()
+	return stream, &capture, nil
 }
 
 // LapOutput takes the packets of the laps as they are written.

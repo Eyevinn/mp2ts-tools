@@ -125,6 +125,14 @@ func NewSource(r io.Reader, filter pcap.Filter) (ts.Source, error) {
 // noteOtherFlows tells that the capture has more flows with TS than the one
 // that was read, when no flow was asked for.
 func noteOtherFlows(w io.Writer, st pcap.Stats) {
+	if note := otherFlowsNote(st); note != "" {
+		_, _ = fmt.Fprintf(w, "note: %s\n", note)
+	}
+}
+
+// otherFlowsNote says that the capture has more flows with TS than the one
+// that was read, and is empty when it has not.
+func otherFlowsNote(st pcap.Stats) string {
 	others := 0
 	for i, f := range st.Flows {
 		if f.TS && i != st.Read {
@@ -132,10 +140,10 @@ func noteOtherFlows(w io.Writer, st pcap.Stats) {
 		}
 	}
 	if others == 0 || st.Read < 0 {
-		return
+		return ""
 	}
-	_, _ = fmt.Fprintf(w, "note: read the flow to %s; the capture has %d more with TS "+
-		"(mp2ts-info lists them, -flow chooses one)\n", st.Flows[st.Read].Dst, others)
+	return fmt.Sprintf("read the flow to %s; the capture has %d more with TS "+
+		"(mp2ts-info lists them, -flow chooses one)", st.Flows[st.Read].Dst, others)
 }
 
 // InterruptContext returns a context that is done when the program is

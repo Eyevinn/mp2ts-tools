@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"syscall"
 	"testing"
+
+	"github.com/Eyevinn/mp2ts-tools/internal/pcap"
 )
 
 // TestReadInputFromPipe checks that an input that cannot be mapped, a named
@@ -20,7 +22,7 @@ func TestReadInputFromPipe(t *testing.T) {
 	}
 	written := make(chan error, 1)
 	go func() { written <- os.WriteFile(path, content, 0o600) }()
-	data, release, err := readInput(path)
+	data, _, release, err := readInput(path, pcap.Filter{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +39,7 @@ func TestReadInputFromPipe(t *testing.T) {
 	if err := os.WriteFile(file, content, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	data, release, err = readInput(file)
+	data, _, release, err = readInput(file, pcap.Filter{})
 	if err != nil || !bytes.Equal(data, content) {
 		t.Fatalf("read %d bytes of %d: %v", len(data), len(content), err)
 	}
@@ -45,7 +47,7 @@ func TestReadInputFromPipe(t *testing.T) {
 	if err := os.WriteFile(file, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := readInput(file); err == nil {
+	if _, _, _, err := readInput(file, pcap.Filter{}); err == nil {
 		t.Error("an empty file is accepted")
 	}
 }

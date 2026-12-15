@@ -100,7 +100,8 @@ payloads of the flow go through a `ts.Reader`, so datagrams need not hold whole 
 `Filter` chooses the flow by its destination; `Source.Capture()` gives the flows, RTP sequence
 faults and inter-arrival times. `pcaptest` builds capture files for tests. `Command.Open`
 (`cli.go`) tells a capture from a transport stream by its first bytes and has the `-flow` flag, so
-every tool that opens its input with it reads captures. mp2ts-loop does not.
+every tool that opens its input with it reads captures. mp2ts-loop maps its input whole instead
+(`readInput` in `loop.go`), and reads a capture's flow with `NewSource` into a TS in memory.
 
 **Entry points, each a `ts.Demuxer` with the handlers of one tool:**
 - `AnalyzeInfo()` (`info.go`) — mp2ts-info: the handlers `tableInfo`, `pidStats` (`info_pids.go`:
@@ -129,7 +130,7 @@ summary of mp2ts-nallister is the `VideoInfo` of mp2ts-info, so the tools agree.
   moved in place with the `loop_packet.go` helpers, and SCTE-35 sections moved by their
   `pts_adjustment` (packets held until a section is complete, read with the loop's
   `sectionAssembler`, which keeps each byte's position).
-- `PrepareLoop()` / `Loop.WriteLaps()` (`loop.go`) — The mp2ts-loop pipeline: scan the mapped input once into a `streamIndex` (`loop_scan.go`, with access points, picture numbering, field structure (field pictures, field order, pulldown), seam marking and audio frame headers in `loop_es.go`), choose the loop (`loop_plan.go`), build one lap from the window's own packets (`loop_segment.go`), and write laps with per-lap patching and audio and data PES moved across the seam with their pictures (`loop_lap.go`) to a writer or paced UDP (`loop_send.go`). Packet bytes are read and patched in place (`loop_packet.go`); no TS library is used there. MPEG-2 video is parsed from start codes (`mpeg2video.go`). SCTE-35 cues (`loop_scte35.go`, parsed with gots) are kept only if their whole break is inside the loop, and re-stamped per lap (`pts_adjustment`, event IDs, CRC_32). `cmd/mp2ts-loop/PLAN.md` has the design notes.
+- `PrepareLoop()` / `Loop.WriteLaps()` (`loop.go`) — The mp2ts-loop pipeline: scan the mapped input (or the TS of a capture's flow) once into a `streamIndex` (`loop_scan.go`, with access points, picture numbering, field structure (field pictures, field order, pulldown), seam marking and audio frame headers in `loop_es.go`), choose the loop (`loop_plan.go`), build one lap from the window's own packets (`loop_segment.go`), and write laps with per-lap patching and audio and data PES moved across the seam with their pictures (`loop_lap.go`) to a writer or paced UDP (`loop_send.go`). Packet bytes are read and patched in place (`loop_packet.go`); no TS library is used there. MPEG-2 video is parsed from start codes (`mpeg2video.go`). SCTE-35 cues (`loop_scte35.go`, parsed with gots) are kept only if their whole break is inside the loop, and re-stamped per lap (`pts_adjustment`, event IDs, CRC_32). `cmd/mp2ts-loop/PLAN.md` has the design notes.
 
 **One TS library is still used, beside `internal/ts`:**
 - `gots/v2` — SCTE-35 section parsing only (`scte35`, in mp2ts-info and mp2ts-loop). Use
