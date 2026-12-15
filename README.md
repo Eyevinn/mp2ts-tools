@@ -16,8 +16,8 @@ data from MPEG-2 TS streams.
 
 ### Input: transport streams and captures
 
-`mp2ts-info`, `mp2ts-nallister`, `mp2ts-pslister`, `mp2ts-extract`, `mp2ts-pidfilter` and
-`mp2ts-timeshift` read a transport stream from a file or from stdin (`-`). They also read a network capture of a stream sent
+`mp2ts-info`, `mp2ts-nallister`, `mp2ts-pslister`, `mp2ts-extract`, `mp2ts-pidfilter`,
+`mp2ts-timeshift` and `mp2ts-loop` read a transport stream from a file or from stdin (`-`). They also read a network capture of a stream sent
 over UDP, with or without RTP, as tcpdump and Wireshark write it: a pcap or pcapng file, which is
 told by how it starts. No capture library is needed, and a capture can be piped in:
 
@@ -271,8 +271,11 @@ fields of the loop's first frame are H.265 CRA, both become BLA.
 The scan reports the source's continuity errors, corrupt packets (replaced by null
 packets), and PES that do not start at a TS packet (refused for video and audio). When the
 PAT lists several programs, only the first is looped. An ISDB-T BTS (204-byte packets) is
-refused. The input is read whole (`-` reads stdin, and a named pipe works too). The output can be written to a file or
-stdout, or sent over UDP (unicast or multicast), paced by the output PCR. The design is described in
+refused. The input is read whole (`-` reads stdin, and a named pipe works too), so a capture that
+is piped in must end before the loop starts; a capture is looped as the TS of the flow that is
+read (see [Input](#input-transport-streams-and-captures)), which `-scan` reports as `flow`. The
+output can be written to a file or stdout, or sent over UDP (unicast or multicast), paced by the
+output PCR. The design is described in
 [cmd/mp2ts-loop/PLAN.md](cmd/mp2ts-loop/PLAN.md).
 
 **Options:**
@@ -282,6 +285,7 @@ stdout, or sent over UDP (unicast or multicast), paced by the output PCR. The de
 - `-ttl N` - Multicast TTL for `-a` (default 1)
 - `-m N` - Number of laps (default: 1 for file output only, endless with `-a`)
 - `-d N` - Longest loop to consider, in ms (`0` = no limit)
+- `-flow 239.1.1.1:5000` - For a capture, the UDP flow to read
 - `-fps R` - Frame rate when it cannot be detected, e.g. `25`, `29.97`, or `num/den`; for
   field pictures the frame or field rate, for pulldown the shown or the film rate
 - `-write-prepared <file>` - Also write one lap to a file (debug)
@@ -298,6 +302,9 @@ mp2ts-loop -m 3 -o out.ts input.ts
 
 # Endless, to multicast UDP
 mp2ts-loop -a 239.0.0.1:1234 input.ts
+
+# Endless, to multicast UDP, from the stream in a network capture
+mp2ts-loop -a 239.0.0.1:1234 capture.pcap
 ```
 
 ## How to run

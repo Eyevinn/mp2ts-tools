@@ -18,10 +18,13 @@ later one, and only the fields that have to change are patched.
   pictures; data PES (SMPTE ST 2038 ANC, teletext, subtitles) move across the seam with the
   picture of their PTS, as audio does. An encoder that sends ANC three frames ahead of its
   picture otherwise gave each lap's first pictures the ANC of pictures after the loop's end.
+- 2026-12-15: capture files as input; audio and data that move across a variable-rate seam are
+  timed by the PCR, as a lap there can last longer than its window's packets take to send.
 
 ## Pipeline
 
-`internal/loop.go` ties it together: `PrepareLoop` reads the input (mapped on unix), then
+`internal/loop.go` ties it together: `PrepareLoop` reads the input (mapped on unix; for a pcap or
+pcapng capture, the TS of one UDP flow, read with `NewSource` as the other tools read it), then
 
 1. **Scan** (`loop_scan.go`): one pass over the packets. The first program of the PAT and its PMT
    (a descriptor that does not parse is skipped, not the PMT), the video (first H.262/H.264/H.265
@@ -75,7 +78,10 @@ later one, and only the fields that have to change are patched.
    frame later, no drift; a lap with a gap at its start ends at the loop's end all the same).
    Audio and data sent after the window go out at the start of the next lap, those sent before it
    at the end of the previous one, into free packets, or inserted (a constant-rate lap then drops
-   a free null packet). Continuity counters keep the source pattern with one offset per PID and
+   a free null packet). A variable-rate lap times them by the PCR: what the source sends while the
+   loop still lasts after the window's packets goes in that idle end of its own lap, and a packet
+   takes a free packet only within 5 ms after it is due, else is inserted where it is due, before
+   its stream's next placed packet. Continuity counters keep the source pattern with one offset per PID and
    lap (audio and placed data are counted afresh); PCR, OPCR and PES timestamps advance by the loop
    duration. A bounded run ends with the audio and data the next lap would have carried. The
    output is made in chunks of 3584 packets (512 datagrams) by a goroutine that stays two chunks ahead
@@ -153,5 +159,5 @@ Open:
   and breaks at every seam.
 - A recovery point SEI is read with the rest of its SEI NAL unit; a message there that does not
   parse hides it. `broken_link_flag` is not set when an emulation prevention byte comes before it.
-- Memory: the input is mapped (read when it is a pipe), and the laps are made from one copy of
+- Memory: the input is mapped (read when it is a pipe, and a capture's flow copied out), and the laps are made from one copy of
   the loop's window, plus per-packet scan tables (about 4 bytes a packet). `-d` bounds the loop.
