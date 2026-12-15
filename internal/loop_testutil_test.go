@@ -39,6 +39,11 @@ type streamOptions struct {
 	// audioMuxDelay: audio is multiplexed this many ticks later than video of
 	// the same time; negative is earlier.
 	audioMuxDelay int64
+	// videoLeadGrowth: the video is multiplexed this many 27 MHz ticks further
+	// ahead of its decoding time for each second of the stream, while the audio
+	// keeps its lead, so an access point late in the stream is sent further ahead
+	// than an early one.
+	videoLeadGrowth int64
 	// scte35: every access point comes with a splice_insert and a time_signal
 	// with a segmentation descriptor, each with its own event ID and a break of
 	// half a second.
@@ -393,7 +398,8 @@ func buildStream(t *testing.T, o streamOptions) []byte {
 		{tAudio2PID, 1, -tAudioFrameTicks + tAudioFrameTicks/4, 0xc1}}
 	for f := int64(0); f < frames; f++ {
 		tick := frameTick(f)
-		m.runUntil((tStartPTS+tick)*pcrPerTick - tMuxDelay)
+		lead := o.videoLeadGrowth * tick / ticksPerSec
+		m.runUntil((tStartPTS+tick)*pcrPerTick - tMuxDelay - lead)
 		// Like a capture, the stream starts a few frames before its first IDR.
 		idr := f%int64(o.gop) == 5
 		size := 3000
@@ -433,7 +439,7 @@ func buildStream(t *testing.T, o streamOptions) []byte {
 				timeSignal(pts, segDesc(1000+cue, 0x34, 45_000))...))...)
 		}
 		for _, tr := range tracks {
-			for tr.next+o.audioMuxDelay <= tick {
+			for tr.next+o.audioMuxDelay <= tick-lead/pcrPerTick {
 				payload := make([]byte, 0, tAudioFrameSize*tr.framesPerPES)
 				for k := 0; k < tr.framesPerPES; k++ {
 					frame := bytes.Repeat([]byte{0x55}, tAudioFrameSize)
