@@ -263,7 +263,7 @@ func appendPlacedPacket(packets, source []byte) []byte {
 // prepareAudio collects the loop's audio of one stream: copies of its source
 // PES without clock references, each packet due where the source sends it
 // relative to the window, in the lap before, during or after the one it plays in.
-func prepareAudio(data []byte, idx *streamIndex, plan *loopPlan, fit audioFit, lapPacketOfSlot []int, headCuts *int) segmentAudio {
+func prepareAudio(data []byte, idx *streamIndex, plan *loopPlan, fit audioFit, pl *pesPlacer, headCuts *int) segmentAudio {
 	st := &idx.audio[fit.stream]
 	audio := segmentAudio{pid: st.pid, timeScale: st.timeScale, headGap: fit.headGap}
 	framesEnd := fit.firstFrame + fit.frameCount
@@ -274,7 +274,6 @@ func prepareAudio(data []byte, idx *streamIndex, plan *loopPlan, fit audioFit, l
 	last := st.frames[framesEnd-1]
 	audio.frameStarts = append(audio.frameStarts, last.start+last.duration-first.start)
 
-	window := plan.endPacket - plan.startPacket
 	for pi := fit.firstPES; pi < fit.firstPES+fit.pesCount; pi++ {
 		src := st.pes[pi]
 		pesFirst := max(src.firstFrame, fit.firstFrame)
@@ -283,17 +282,11 @@ func prepareAudio(data []byte, idx *streamIndex, plan *loopPlan, fit audioFit, l
 			continue
 		}
 		p := segmentPES{firstFrame: pesFirst - fit.firstFrame}
-		switch {
-		case src.firstPacket >= plan.endPacket:
-			p.lapShift = 1
-		case src.firstPacket < plan.startPacket:
-			p.lapShift = -1
-		}
+		p.lapShift = pl.lapShiftOf(src.firstPacket, plan)
 		for c := src.firstChunk; c < src.firstChunk+src.chunkCount; c++ {
 			ch := st.chunks[c]
 			p.packets = appendPlacedPacket(p.packets, packetAt(data, ch.packet))
-			slot := ch.packet - plan.startPacket - p.lapShift*window
-			p.targets = append(p.targets, lapPacketOfSlot[min(max(slot, 0), window)])
+			p.targets = append(p.targets, pl.target(ch.packet, p.lapShift))
 			p.packetEnds = append(p.packetEnds, ch.endOffset)
 		}
 		for f := pesFirst; f < pesEnd; f++ {
@@ -312,24 +305,17 @@ func prepareAudio(data []byte, idx *streamIndex, plan *loopPlan, fit audioFit, l
 
 // prepareData collects the loop's data PES of one stream, as prepareAudio its
 // audio: whole PES, each due where the source sends it relative to the window.
-func prepareData(data []byte, idx *streamIndex, plan *loopPlan, fit dataFit, lapPacketOfSlot []int) segmentData {
+func prepareData(data []byte, idx *streamIndex, plan *loopPlan, fit dataFit, pl *pesPlacer) segmentData {
 	st := &idx.data[fit.stream]
 	d := segmentData{pid: st.pid}
-	window := plan.endPacket - plan.startPacket
 	for _, k := range fit.members {
 		src := st.pes[k]
 		var p segmentPES
-		switch {
-		case src.firstPacket >= plan.endPacket:
-			p.lapShift = 1
-		case src.firstPacket < plan.startPacket:
-			p.lapShift = -1
-		}
+		p.lapShift = pl.lapShiftOf(src.firstPacket, plan)
 		for c := src.firstChunk; c < src.firstChunk+src.chunkCount; c++ {
 			packet := st.chunks[c].packet
 			p.packets = appendPlacedPacket(p.packets, packetAt(data, packet))
-			slot := packet - plan.startPacket - p.lapShift*window
-			p.targets = append(p.targets, lapPacketOfSlot[min(max(slot, 0), window)])
+			p.targets = append(p.targets, pl.target(packet, p.lapShift))
 		}
 		d.pes = append(d.pes, p)
 	}
@@ -660,18 +646,18 @@ func buildSegment(data []byte, idx *streamIndex, plan *loopPlan) (*loopSegment, 
 	origin := timeline.at(stretch, start)
 	seg.firstPCR = wrapAdd(0, origin, pcrWrapU)
 	lapTime := plan.duration * pcrPerTick
+	// Packets keep their source timing; a window that takes longer than the
+	// loop lasts is compressed into it.
+	scale := 1.0
+	if !plan.constantRate && plan.windowTime > lapTime {
+		scale = float64(lapTime) / float64(plan.windowTime)
+	}
 	seg.sendTimes = make([]int64, seg.packetCount())
 	if plan.constantRate {
 		for i := range seg.sendTimes {
 			seg.sendTimes[i] = evenTime(i, seg.packetCount(), lapTime)
 		}
 	} else {
-		// Packets keep their source timing; a window that takes longer than the
-		// loop lasts is compressed into it.
-		scale := 1.0
-		if plan.windowTime > lapTime {
-			scale = float64(lapTime) / float64(plan.windowTime)
-		}
 		prev := int64(0)
 		for i := range seg.sendTimes {
 			t := int64(math.Round(float64(timeline.at(stretch, sourceIndex[i])-origin) * scale))
@@ -702,14 +688,25 @@ func buildSegment(data []byte, idx *streamIndex, plan *loopPlan) (*loopSegment, 
 		}
 	}
 
+	pl := &pesPlacer{start: start, windowPackets: windowPackets, lapPacketOfSlot: lapPacketOfSlot}
+	if !plan.constantRate {
+		sendTimes := seg.sendTimes
+		pl.timeOf = func(packet int) int64 {
+			return int64(math.Round(float64(timeline.at(stretch, packet)-origin) * scale))
+		}
+		pl.slotAt = func(t int64) int {
+			return sort.Search(len(sendTimes), func(i int) bool { return sendTimes[i] >= t })
+		}
+		pl.lapTime = lapTime
+	}
 	for _, fit := range plan.audio {
 		if fit.frameCount > 0 {
-			seg.audio = append(seg.audio, prepareAudio(data, idx, plan, fit, lapPacketOfSlot, &seg.audioHeadCuts))
+			seg.audio = append(seg.audio, prepareAudio(data, idx, plan, fit, pl, &seg.audioHeadCuts))
 		}
 	}
 	for _, fit := range plan.data {
 		if fit.placedByLap() {
-			seg.data = append(seg.data, prepareData(data, idx, plan, fit, lapPacketOfSlot))
+			seg.data = append(seg.data, prepareData(data, idx, plan, fit, pl))
 		}
 	}
 
@@ -722,4 +719,41 @@ func buildSegment(data []byte, idx *streamIndex, plan *loopPlan) (*loopSegment, 
 		}
 	}
 	return seg, nil
+}
+
+// pesPlacer gives each packet of an audio or data PES the lap it is sent in and
+// the lap packet it is due at. A constant-rate lap is timed by packet count. A
+// variable-rate lap keeps the source timing, so it is timed by the PCR: a lap
+// can last longer than its window's packets take to send, and a PES the source
+// sends just after the window then goes in that idle end of its own lap; others
+// sent after (before) the window go in the next (previous) lap where they are
+// due relative to its start.
+type pesPlacer struct {
+	start, windowPackets int
+	lapPacketOfSlot      []int
+	lapTime              int64
+	timeOf               func(packet int) int64 // nil for a constant-rate lap
+	slotAt               func(t int64) int
+}
+
+func (pl *pesPlacer) lapShiftOf(firstPacket int, plan *loopPlan) int {
+	switch {
+	case firstPacket >= plan.endPacket:
+		if pl.timeOf != nil && pl.timeOf(firstPacket) < pl.lapTime {
+			return 0
+		}
+		return 1
+	case firstPacket < plan.startPacket:
+		return -1
+	}
+	return 0
+}
+
+func (pl *pesPlacer) target(packet, lapShift int) int {
+	inWindow := packet >= pl.start && packet < pl.start+pl.windowPackets
+	if pl.timeOf == nil || inWindow {
+		slot := packet - pl.start - lapShift*pl.windowPackets
+		return pl.lapPacketOfSlot[min(max(slot, 0), pl.windowPackets)]
+	}
+	return pl.slotAt(pl.timeOf(packet) - int64(lapShift)*pl.lapTime)
 }

@@ -86,6 +86,9 @@ const (
 	// lapChunkPackets is how many packets the output is made of at a time,
 	// whole datagrams.
 	lapChunkPackets = 512 * tsPacketsPerDatagram
+	// maxPlacementDelay is how much later than due, 27 MHz, a variable-rate
+	// lap may send an audio or data packet to use a free packet.
+	maxPlacementDelay = 5 * 27_000
 )
 
 // lapChunk is a run of the output's packets.
@@ -471,16 +474,30 @@ func (w *lapWriter) placePackets() {
 		for i := begin; i < end; i++ {
 			pp := &w.placedPackets[i]
 			if pp.position == unplaced {
-				slot := max(pp.target, (last+2)/2, cursor)
-				for slot < bounds[i] && !isFree(slot) {
+				first := max(pp.target, (last+2)/2)
+				limit := bounds[i]
+				if !w.seg.constantRate {
+					// Source timing: look for a free packet only shortly after the
+					// packet is due, else insert it where it is due, so it is not sent late.
+					due := w.seg.sendTimes[min(first, baseCount-1)]
+					limit = min(limit, sort.Search(baseCount, func(k int) bool {
+						return w.seg.sendTimes[k] > due+maxPlacementDelay
+					}))
+				}
+				slot := max(first, cursor)
+				for slot < limit && !isFree(slot) {
 					slot++
 				}
 				cursor = slot
-				if slot < bounds[i] {
+				switch {
+				case slot < limit:
 					w.owner[slot] = i
 					pp.position = 2 * slot
-				} else {
+				case w.seg.constantRate:
 					pp.position = 2*bounds[i] - 1
+				default:
+					// Before the stream's next placed packet at the latest, to keep its order.
+					pp.position = 2*min(first, bounds[i]) - 1
 				}
 			}
 			last = pp.position
