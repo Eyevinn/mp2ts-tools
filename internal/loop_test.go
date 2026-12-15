@@ -244,6 +244,45 @@ func TestLoopVariableRate(t *testing.T) {
 	}
 }
 
+// TestLoopVariableRateMovedAudio checks that the audio that moves across the
+// seam of a variable-rate loop arrives as far ahead of its decoding time as in
+// the source. The video is sent further ahead late in the stream than early, so
+// the window takes 200 ms less to send than the loop lasts, and the audio, sent
+// 90-180 ms ahead, follows the access point that ends the window.
+func TestLoopVariableRateMovedAudio(t *testing.T) {
+	source := variableRate(buildStream(t, streamOptions{seconds: 6, audioMuxDelay: 18_000,
+		videoLeadGrowth: 100 * 27_000}), 1)
+	l, out, stats := loopData(t, source, LoopOptions{MaxDurationMS: 2000}, 4)
+	lp := l.Report.Loop
+	if lp.ConstantRate || l.chosen.windowTime > (lp.DurationTicks-9_000)*pcrPerTick {
+		t.Fatalf("loop %+v, window %d", lp, l.chosen.windowTime)
+	}
+	if stats.MovedAudioPackets == 0 || stats.AudioGaps != 0 {
+		t.Errorf("stats %+v", stats)
+	}
+	if n := continuityErrors(out); n != 0 {
+		t.Errorf("%d continuity errors", n)
+	}
+	// How long before its decoding time each audio PES starts to arrive, by the
+	// PCR, as mp2ts-info measures it.
+	leads := func(stream []byte) map[int]*Range {
+		m := make(map[int]*Range)
+		for _, s := range analyze(t, stream, InfoOptions{}).Programs[0].Streams {
+			if s.PID == tAudioPID || s.PID == tAudio2PID {
+				m[s.PID] = s.DTSMinusPCRMs
+			}
+		}
+		return m
+	}
+	// A packet may go up to 5 ms after it is due, to take a free packet.
+	src, got := leads(source), leads(out)
+	for _, pid := range []int{tAudioPID, tAudio2PID} {
+		if src[pid] == nil || got[pid] == nil || got[pid].Min < src[pid].Min-10 {
+			t.Errorf("audio PID %d: sent %+v ms ahead, the source %+v", pid, got[pid], src[pid])
+		}
+	}
+}
+
 // TestLoopPaddedSeamPCR checks that a constant-rate seam padded with null
 // packets keeps the PCR within 40 ms.
 func TestLoopPaddedSeamPCR(t *testing.T) {
