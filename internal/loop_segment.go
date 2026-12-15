@@ -7,8 +7,10 @@ import (
 )
 
 const (
-	// maxPCRSpacing is DVB's limit between PCRs (ETSI TR 101 290, 5.2.2), and
-	// pcrFillSpacing the spacing of the PCRs that fill a gap, short of it so
+	// maxPCRSpacing is the longest a seam leaves between PCRs: 40 ms, what DVB
+	// recommended until 2005, well within the 100 ms that ETSI TR 101 290
+	// allows (5.2.2, table 5.0b: PCR_repetition_error 2.3a and note 2).
+	// pcrFillSpacing is the spacing of the PCRs that fill a gap, short of it so
 	// that audio and data packets the writer inserts between them do not push
 	// them past it.
 	maxPCRSpacing  = 40 * 27_000
@@ -378,12 +380,12 @@ func markSeamPictures(seg *loopSegment, idx *streamIndex, first int) int {
 	return changed
 }
 
-// fillSeamPCRGap keeps the PCR within 40 ms (ETSI TR 101 290, 5.2.2) from the
-// lap's last PCR to the next lap's first: null packets there become packets
-// with only a PCR, and a variable-rate lap that ends early gets more such
-// packets at its end. The null packets marked in placedSlots are left for the
-// audio and data each lap places. It returns how many packets carry an added
-// PCR, and warns about a gap it cannot fill.
+// fillSeamPCRGap keeps the PCR within maxPCRSpacing from the lap's last PCR to
+// the next lap's first: null packets there become packets with only a PCR, and
+// a variable-rate lap that ends early gets more such packets at its end. The
+// null packets marked in placedSlots are left for the audio and data each lap
+// places. It returns how many packets carry an added PCR, and warns about a gap
+// it cannot fill.
 func fillSeamPCRGap(seg *loopSegment, placedSlots []bool) int {
 	lapTime := seg.duration * pcrPerTick
 	times := seg.sendTimes
