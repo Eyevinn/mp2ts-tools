@@ -9,10 +9,8 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/signal"
 	"strconv"
 	"strings"
-	"syscall"
 
 	"github.com/Eyevinn/mp2ts-tools/internal"
 	"github.com/Eyevinn/mp2ts-tools/internal/pcap"
@@ -79,6 +77,7 @@ func newFlagSet() *flag.FlagSet {
 		fmt.Fprintf(os.Stderr, "  %s -a 239.0.0.1:1234 capture.pcap      # the same, from the TS of a capture\n", name)
 		fmt.Fprintf(os.Stderr, "  %s -m 3 -o out.ts input.ts             # three laps to a file\n", name)
 		fmt.Fprintf(os.Stderr, "  %s -m 3 -o - input.ts | ffplay -       # three laps to stdout\n", name)
+		fmt.Fprintf(os.Stderr, "  %s -m 0 -o - input.ts | ffplay -       # endless, to stdout\n", name)
 	}
 	return fs
 }
@@ -97,7 +96,7 @@ func parseOptions(args []string) (Options, error) {
 	fs.StringVar(&flow, "flow", "", "for a capture file: the UDP flow to read, by its destination as address:port,\n"+
 		"address or port (default the first flow that carries TS)")
 	fs.StringVar(&fpsStr, "fps", "", "frame rate when it cannot be detected: 25, 29.97, 30000/1001, ...")
-	fs.IntVar(&opts.Laps, "m", -1, "number of laps (default: 1 for file output only, endless with -a)")
+	fs.IntVar(&opts.Laps, "m", -1, "number of laps, 0 for endless (default: 1 for file output only, endless with -a)")
 	fs.BoolVar(&opts.Indent, "indent", false, "indent JSON output")
 	fs.BoolVar(&opts.Quiet, "q", false, "no report on stderr")
 	fs.BoolVar(&opts.Version, "version", false, "print version and exit")
@@ -133,12 +132,12 @@ func parseOptions(args []string) (Options, error) {
 		return opts, errors.New("no output: use -o (file), -a (UDP), -write-prepared, or -scan")
 	}
 	switch {
-	case opts.Laps == 0 || opts.Laps < -1:
+	case opts.Laps < -1:
 		return opts, fmt.Errorf("bad -m %d", opts.Laps)
-	case opts.Laps > 0:
+	case opts.Laps >= 0:
 	case opts.UDPAddr != "" && opts.OutFile != "":
 		// A file written alongside an endless UDP output would grow without limit.
-		return opts, errors.New("file output with -a requires -m <laps>")
+		return opts, errors.New("file output with -a requires -m <laps> (0 for endless)")
 	case opts.UDPAddr != "":
 		opts.Laps = 0
 	default:
@@ -217,7 +216,7 @@ func printSummary(rep *internal.ScanReport) {
 func fileOutput(path string) (internal.LapOutput, func() error, error) {
 	var w io.WriteCloser = os.Stdout
 	if path != "-" {
-		f, err := os.Create(path)
+		f, err := internal.CreateOutput(path)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -279,6 +278,14 @@ func run(ctx context.Context, opts Options) error {
 			return err
 		}
 		outputs, closeFile = append(outputs, out), closeFn
+		if opts.Laps == 0 && opts.UDPAddr == "" && !opts.Quiet {
+			name := opts.OutFile
+			if name == "-" {
+				name = "stdout"
+			}
+			fmt.Fprintf(os.Stderr, "writing endless laps to %s (Ctrl-C to stop at the end of the lap, "+
+				"twice to stop at once)\n", name)
+		}
 	}
 	if opts.UDPAddr != "" {
 		u, err := internal.NewUDPOutput(opts.UDPAddr, opts.TTL)
@@ -320,7 +327,9 @@ func main() {
 		os.Exit(0)
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	// An interrupt stops UDP output at once and file or stdout output at the end
+	// of the lap; a second interrupt ends the program at once.
+	ctx, stop := internal.InterruptContext()
 	defer stop()
 
 	if err := run(ctx, opts); err != nil {

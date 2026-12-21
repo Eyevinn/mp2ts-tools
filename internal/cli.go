@@ -148,9 +148,19 @@ func otherFlowsNote(st pcap.Stats) string {
 
 // InterruptContext returns a context that is done when the program is
 // interrupted or told to end, so that a tool can end its reading and write
-// what it has.
+// what it has. The signals then have their default action again, so that a
+// second one ends the program at once, as when the output is stuck.
 func InterruptContext() (context.Context, context.CancelFunc) {
-	return signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	context.AfterFunc(ctx, stop)
+	return ctx, stop
+}
+
+// CreateOutput creates or truncates the output file at path, opened for
+// writing only, so that a named pipe whose reader ends gives an error when it
+// is written instead of filling up and blocking.
+func CreateOutput(path string) (*os.File, error) {
+	return os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o666)
 }
 
 // ParsePIDs reads a list of PIDs that commas or spaces separate.
