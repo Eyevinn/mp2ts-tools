@@ -1,6 +1,7 @@
 ### Added
 
-- mp2ts-loop `-m 0` writes endless laps to a file or stdout, as `-a` does to UDP
+- mp2ts-loop `-m 0` writes endless laps to a file or stdout, paced by the output PCR as `-a` is;
+  `-pace` sets whether `-o` output is paced
 
 ### Changed
 

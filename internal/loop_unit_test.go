@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"errors"
 	"net"
 	"os"
 	"slices"
@@ -1126,6 +1127,59 @@ func TestUDPOutput(t *testing.T) {
 	}
 	if pcrToNs(27_000_000*86_400*365) != int64(86_400*365)*1e9 {
 		t.Error("pcrToNs over a year")
+	}
+}
+
+// timedWriter records the size and time of each write.
+type timedWriter struct {
+	start time.Time
+	sizes []int
+	at    []time.Duration
+	out   bytes.Buffer
+}
+
+func (w *timedWriter) Write(b []byte) (int, error) {
+	w.sizes, w.at = append(w.sizes, len(b)), append(w.at, time.Since(w.start))
+	return w.out.Write(b)
+}
+
+// TestPacedWriterOutput writes packets due 1 ms apart: 7 at a time, each group
+// when its last packet is due; a run that ends stops a group that waits.
+func TestPacedWriterOutput(t *testing.T) {
+	const n = 30
+	packets := make([]byte, n*PacketSize)
+	for i := 0; i < n; i++ {
+		copy(packetAt(packets, i), makePacket(0x100+i, false))
+	}
+	w := &timedWriter{start: time.Now()}
+	o := NewPacedWriterOutput(w)
+	if err := o.Write(context.Background(), packets, func(i int) int64 { return int64(i) * 27_000 }); err != nil {
+		t.Fatal(err)
+	}
+	if err := o.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	if len(w.sizes) != (n+tsPacketsPerDatagram-1)/tsPacketsPerDatagram {
+		t.Fatalf("writes of %v bytes", w.sizes)
+	}
+	for k, size := range w.sizes {
+		last := min((k+1)*tsPacketsPerDatagram, n) - 1
+		if size != (last+1-k*tsPacketsPerDatagram)*PacketSize {
+			t.Errorf("write %d of %d bytes", k, size)
+		}
+		if w.at[k] < time.Duration(last)*time.Millisecond {
+			t.Errorf("write %d at %v, its last packet is due at %d ms", k, w.at[k], last)
+		}
+	}
+	if !bytes.Equal(w.out.Bytes(), packets) {
+		t.Error("the writes differ from the packets")
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	o = NewPacedWriterOutput(&timedWriter{start: time.Now()})
+	if err := o.Write(ctx, packets, func(i int) int64 { return int64(i) * 27_000_000 }); !errors.Is(err, context.Canceled) {
+		t.Errorf("error %v, want %v", err, context.Canceled)
 	}
 }
 

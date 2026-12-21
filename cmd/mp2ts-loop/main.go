@@ -57,6 +57,7 @@ type Options struct {
 	WritePrepared string             // -write-prepared path for one lap
 	FPS           internal.FrameRate // -fps frame rate (zero = detect)
 	Laps          int                // -m laps (0 = endless)
+	Pace          bool               // -pace -o output by the output PCR (default when endless)
 	Indent        bool               // -indent JSON output
 	Quiet         bool               // -q
 	Version       bool               // -version
@@ -77,7 +78,7 @@ func newFlagSet() *flag.FlagSet {
 		fmt.Fprintf(os.Stderr, "  %s -a 239.0.0.1:1234 capture.pcap      # the same, from the TS of a capture\n", name)
 		fmt.Fprintf(os.Stderr, "  %s -m 3 -o out.ts input.ts             # three laps to a file\n", name)
 		fmt.Fprintf(os.Stderr, "  %s -m 3 -o - input.ts | ffplay -       # three laps to stdout\n", name)
-		fmt.Fprintf(os.Stderr, "  %s -m 0 -o - input.ts | ffplay -       # endless, to stdout\n", name)
+		fmt.Fprintf(os.Stderr, "  %s -m 0 -o - input.ts | ffplay -       # endless, to stdout, paced by the output PCR\n", name)
 	}
 	return fs
 }
@@ -97,6 +98,7 @@ func parseOptions(args []string) (Options, error) {
 		"address or port (default the first flow that carries TS)")
 	fs.StringVar(&fpsStr, "fps", "", "frame rate when it cannot be detected: 25, 29.97, 30000/1001, ...")
 	fs.IntVar(&opts.Laps, "m", -1, "number of laps, 0 for endless (default: 1 for file output only, endless with -a)")
+	fs.BoolVar(&opts.Pace, "pace", false, "pace -o output by the output PCR, as -a is (default: when endless)")
 	fs.BoolVar(&opts.Indent, "indent", false, "indent JSON output")
 	fs.BoolVar(&opts.Quiet, "q", false, "no report on stderr")
 	fs.BoolVar(&opts.Version, "version", false, "print version and exit")
@@ -142,6 +144,13 @@ func parseOptions(args []string) (Options, error) {
 		opts.Laps = 0
 	default:
 		opts.Laps = 1
+	}
+	pace := false
+	fs.Visit(func(f *flag.Flag) { pace = pace || f.Name == "pace" })
+	if !pace {
+		// An endless run is a live source, which a reader that takes all it
+		// is given, or a file, should get at its rate.
+		opts.Pace = opts.Laps == 0
 	}
 	return opts, nil
 }
@@ -212,8 +221,9 @@ func printSummary(rep *internal.ScanReport) {
 	}
 }
 
-// fileOutput opens a buffered file (or stdout) output.
-func fileOutput(path string) (internal.LapOutput, func() error, error) {
+// fileOutput opens a file (or stdout) output: paced by the output PCR, or
+// buffered and as fast as it is taken.
+func fileOutput(path string, paced bool) (internal.LapOutput, func() error, error) {
 	var w io.WriteCloser = os.Stdout
 	if path != "-" {
 		f, err := internal.CreateOutput(path)
@@ -222,13 +232,20 @@ func fileOutput(path string) (internal.LapOutput, func() error, error) {
 		}
 		w = f
 	}
+	closeFile := func() error {
+		if w == os.Stdout {
+			return nil
+		}
+		return w.Close()
+	}
+	if paced {
+		return internal.NewPacedWriterOutput(w), closeFile, nil
+	}
 	bw := bufio.NewWriterSize(w, 1000*internal.PacketSize)
 	closeFn := func() error {
 		err := bw.Flush()
-		if w != os.Stdout {
-			if cerr := w.Close(); err == nil {
-				err = cerr
-			}
+		if cerr := closeFile(); err == nil {
+			err = cerr
 		}
 		return err
 	}
@@ -251,7 +268,7 @@ func run(ctx context.Context, opts Options) error {
 	}
 
 	if opts.WritePrepared != "" {
-		out, closeFn, err := fileOutput(opts.WritePrepared)
+		out, closeFn, err := fileOutput(opts.WritePrepared, false)
 		if err != nil {
 			return err
 		}
@@ -272,17 +289,22 @@ func run(ctx context.Context, opts Options) error {
 
 	var outputs []internal.LapOutput
 	closeFile := func() error { return nil }
+	bitrate := float64(loop.LapPackets()) * internal.PacketSize * 8 * 90_000 / float64(loop.LoopDurationTicks())
 	if opts.OutFile != "" {
-		out, closeFn, err := fileOutput(opts.OutFile)
+		out, closeFn, err := fileOutput(opts.OutFile, opts.Pace)
 		if err != nil {
 			return err
 		}
 		outputs, closeFile = append(outputs, out), closeFn
-		if opts.Laps == 0 && opts.UDPAddr == "" && !opts.Quiet {
-			name := opts.OutFile
-			if name == "-" {
-				name = "stdout"
-			}
+		name := opts.OutFile
+		if name == "-" {
+			name = "stdout"
+		}
+		switch {
+		case opts.Quiet || opts.UDPAddr != "":
+		case opts.Pace:
+			fmt.Fprintf(os.Stderr, "streaming to %s at %.0f bit/s (Ctrl-C to stop)\n", name, bitrate)
+		case opts.Laps == 0:
 			fmt.Fprintf(os.Stderr, "writing endless laps to %s (Ctrl-C to stop at the end of the lap, "+
 				"twice to stop at once)\n", name)
 		}
@@ -296,7 +318,6 @@ func run(ctx context.Context, opts Options) error {
 		defer func() { _ = u.Close() }()
 		outputs = append(outputs, u)
 		if !opts.Quiet {
-			bitrate := float64(loop.LapPackets()) * internal.PacketSize * 8 * 90_000 / float64(loop.LoopDurationTicks())
 			fmt.Fprintf(os.Stderr, "streaming to udp://%s at %.0f bit/s (Ctrl-C to stop)\n", opts.UDPAddr, bitrate)
 		}
 	}
@@ -327,8 +348,8 @@ func main() {
 		os.Exit(0)
 	}
 
-	// An interrupt stops UDP output at once and file or stdout output at the end
-	// of the lap; a second interrupt ends the program at once.
+	// An interrupt stops paced output at once and other output at the end of
+	// the lap; a second interrupt ends the program at once.
 	ctx, stop := internal.InterruptContext()
 	defer stop()
 
