@@ -44,7 +44,7 @@ func run(args []string, stdout, stderr io.Writer) (err error) {
 
 	es, info := stdout, stderr
 	if output != "-" {
-		f, err := os.Create(output)
+		f, err := internal.CreateOutput(output)
 		if err != nil {
 			return fmt.Errorf("creating output file: %w", err)
 		}

@@ -87,7 +87,7 @@ pcapng capture, the TS of one UDP flow, read with `NewSource` as the other tools
    output is made in chunks of 3584 packets (512 datagrams) by a goroutine that stays two chunks ahead
    of the outputs (`WriteLaps` in `loop.go`), so a paced output does not wait at a seam while the
    next lap's audio and data are placed. When the run is stopped, a paced output stops at once
-   and a file at the end of the lap.
+   and a file or stdout at the end of the lap; a second interrupt ends the program at once.
 5. **Outputs** (`loop_send.go`): a writer (file or stdout) as fast as it goes, and UDP, 7 packets
    per datagram, each sent when its last packet is due by the output PCR on the monotonic clock.
 
